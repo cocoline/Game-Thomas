@@ -21,7 +21,8 @@ namespace LivreurUI
 
 	inline FSlateFontInfo Font(int32 Size, bool bBold = false)
 	{
-		return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
+		// Les petits textes sont légèrement agrandis pour rester lisibles sur tous les écrans.
+		return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size <= 20 ? Size + 2 : Size);
 	}
 
 	inline FLinearColor Accent() { return FLinearColor(0.95f, 0.42f, 0.03f); }

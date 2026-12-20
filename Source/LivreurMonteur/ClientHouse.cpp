@@ -32,11 +32,6 @@ AClientHouse::AClientHouse()
 	NpcName->SetRelativeLocation(FVector(0.f, 0.f, 215.f));
 	LivreurStatics::SetupText(NpcName, 18.f, FColor(255, 220, 120));
 
-	Beam = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Beam"));
-	Beam->SetupAttachment(SceneRoot);
-	Beam->SetStaticMesh(LivreurStatics::GetShapeMesh(EShape::Cylindre));
-	Beam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Beam->SetCastShadow(false);
 
 	Sign = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Sign"));
 	Sign->SetupAttachment(SceneRoot);
@@ -154,10 +149,8 @@ void AClientHouse::BuildGeometry()
 	Light->RegisterComponent();
 	AddInstanceComponent(Light);
 
-	// Client et balise de livraison devant la maison
+	// Client devant la maison (le GPS guide jusqu'à lui)
 	NpcRoot->SetRelativeLocation(FVector(D * 0.5f + 170.f, 270.f, 0.f));
-	LivreurStatics::ConfigureShape(Beam, EShape::Cylindre, FVector(D * 0.5f + 170.f, -300.f, 1500.f), FVector(70.f, 70.f, 3000.f));
-	LivreurStatics::SetColor(Beam, LivreurData::SRGB(255, 200, 30));
 }
 
 void AClientHouse::UpdateClientVisuals()
@@ -171,18 +164,17 @@ void AClientHouse::UpdateClientVisuals()
 	{
 		C->SetCollisionEnabled(bHasClient ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 	});
-	Beam->SetVisibility(bHasClient);
 
 	if (bHasClient)
 	{
 		FLivreurAppearance A = LivreurData::MakeClientAppearance(ClientIndex);
 		LivreurMannequin::Apply(Npc, A);
-		NpcName->SetText(FText::FromString(Client->Name));
-		Sign->SetText(FText::FromString(Client->Name));
+		LivreurStatics::SetText3D(NpcName, Client->Name);
+		LivreurStatics::SetText3D(Sign, Client->Name);
 	}
 	else if (Def)
 	{
-		Sign->SetText(FText::FromString(Def->Address));
+		LivreurStatics::SetText3D(Sign, Def->Address);
 	}
 }
 
@@ -194,7 +186,6 @@ void AClientHouse::Tick(float DeltaSeconds)
 	{
 		// Le client trépigne d'impatience
 		LivreurMannequin::Animate(Npc, Time * 3.f, 0.12f, false, false);
-		Beam->SetRelativeScale3D(FVector(0.7f + 0.08f * FMath::Sin(Time * 3.f), 0.7f + 0.08f * FMath::Sin(Time * 3.f), 30.f));
 	}
 }
 

@@ -23,6 +23,8 @@ public:
 	UPROPERTY(Replicated) TArray<FLivreurContract> Available;
 	UPROPERTY(Replicated) FLivreurContract Active;
 	UPROPERTY(Replicated) FLivreurSummary LastSummary;
+	/** Commandes annoncées par des clients fidèles pour les jours suivants. */
+	UPROPERTY(Replicated) TArray<FLivreurPlannedOrder> Planned;
 
 	/** Difficulté choisie par l'hôte. */
 	UPROPERTY(Replicated) ELivreurDifficulty Difficulty = ELivreurDifficulty::Normal;

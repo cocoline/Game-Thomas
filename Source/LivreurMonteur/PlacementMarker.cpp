@@ -88,8 +88,8 @@ void APlacementMarker::UpdateVisual()
 		LivreurStatics::SetColor(C, Color);
 		C->SetVisibility(!bFilled);
 	}
-	Label->SetText(FText::FromString(FString::Printf(TEXT("%s%s"), Def ? *Def->Name : TEXT("?"),
-		bStrict ? TEXT("\n(placement précis exigé)") : TEXT(""))));
+	LivreurStatics::SetText3D(Label, FString::Printf(TEXT("%s%s"), Def ? *Def->Name : TEXT("?"),
+		bStrict ? TEXT("\n(placement précis exigé)") : TEXT("")));
 	Label->SetRelativeLocationAndRotation(FVector(0.f, 0.f, 25.f), FRotator(90.f, 0.f, 0.f));
 	Label->SetVisibility(!bFilled);
 }

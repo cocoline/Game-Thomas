@@ -45,21 +45,114 @@ void ALivreurHUD::AddNotification(const FString& InText, const FLinearColor& Col
 	}
 }
 
+namespace
+{
+	// Taille de base (points, à 1080p) et graisse de chaque rôle : petit, moyen, grand.
+	const int32 HudRolePt[] = { 13, 16, 23 };
+	const bool HudRoleBold[] = { false, false, true };
+
+	UFont* HudMakeFont(const UFont* Base, int32 Pt, bool bBold)
+	{
+		UFont* F = NewObject<UFont>(GetTransientPackage(), NAME_None, RF_Transient);
+		F->FontCacheType = EFontCacheType::Runtime;
+		if (const FCompositeFont* Composite = Base->GetCompositeFont())
+		{
+			F->CompositeFont = *Composite;
+		}
+		F->LegacyFontSize = Pt;
+		F->LegacyFontName = bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular"));
+		return F;
+	}
+
+	const UFont* HudBaseFont()
+	{
+		static TWeakObjectPtr<UFont> Cached;
+		if (!Cached.IsValid())
+		{
+			UFont* Roboto = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+			if (Roboto && Roboto->FontCacheType == EFontCacheType::Runtime && Roboto->GetCompositeFont())
+			{
+				Cached = Roboto;
+			}
+		}
+		return Cached.Get();
+	}
+}
+
+UFont* ALivreurHUD::GetRoleFont(int32 Role)
+{
+	Role = FMath::Clamp(Role, 0, 2);
+	if (!bFontsInitialized)
+	{
+		bFontsInitialized = true;
+		RoleFonts.Reset();
+		if (const UFont* Base = HudBaseFont())
+		{
+			for (int32 i = 0; i < 3; ++i)
+			{
+				RoleFonts.Add(HudMakeFont(Base, HudRolePt[i], HudRoleBold[i]));
+			}
+		}
+	}
+	if (RoleFonts.IsValidIndex(Role) && RoleFonts[Role])
+	{
+		return RoleFonts[Role];
+	}
+	// Repli : polices du moteur
+	return Role == 0 ? GEngine->GetSmallFont() : (Role == 1 ? GEngine->GetMediumFont() : GEngine->GetLargeFont());
+}
+
+UFont* ALivreurHUD::ResolveFont(UFont* Font, float& InOutScale)
+{
+	const int32 Role = RoleFonts.IndexOfByKey(Font);
+	const UFont* Base = HudBaseFont();
+	if (Role == INDEX_NONE || !Base)
+	{
+		return Font;
+	}
+	const float WantedPt = HudRolePt[Role] * InOutScale;
+	const int32 Pt = FMath::Clamp(FMath::RoundToInt(WantedPt), 6, 120);
+	const int32 Key = Pt * 2 + (HudRoleBold[Role] ? 1 : 0);
+	TObjectPtr<UFont>* Found = SizedFonts.Find(Key);
+	UFont* Sized = Found ? Found->Get() : nullptr;
+	if (!Sized)
+	{
+		Sized = HudMakeFont(Base, Pt, HudRoleBold[Role]);
+		SizedFonts.Add(Key, Sized);
+	}
+	InOutScale = WantedPt / (float)Pt;
+	return Sized;
+}
+
+void ALivreurHUD::MeasureText(const FString& Str, float& OutW, float& OutH, UFont* Font, float Scale)
+{
+	OutW = OutH = 0.f;
+	if (Str.IsEmpty() || !Canvas)
+	{
+		return;
+	}
+	float S = Scale * UI;
+	UFont* F = ResolveFont(Font, S);
+	GetTextSize(Str, OutW, OutH, F, S);
+}
+
 void ALivreurHUD::Text(const FString& Str, float X, float Y, const FLinearColor& Color, UFont* Font, float Scale, bool bCenter)
 {
 	if (Str.IsEmpty() || !Canvas)
 	{
 		return;
 	}
-	const float S = Scale * UI;
+	float S = Scale * UI;
+	UFont* F = ResolveFont(Font, S);
 	if (bCenter)
 	{
 		float W = 0.f, H = 0.f;
-		GetTextSize(Str, W, H, Font, S);
+		GetTextSize(Str, W, H, F, S);
 		X -= W * 0.5f;
 	}
-	DrawText(Str, FLinearColor(0.f, 0.f, 0.f, 0.8f * Color.A), X + 2.f, Y + 2.f, Font, S);
-	DrawText(Str, Color, X, Y, Font, S);
+	const float Off = FMath::Max(1.f, 2.f * UI);
+	DrawText(Str, FLinearColor(0.f, 0.f, 0.f, 0.85f * Color.A), X + Off, Y + Off, F, S);
+	DrawText(Str, Color, X, Y, F, S);
 }
 
 void ALivreurHUD::Panel(float X, float Y, float W, float H, const FLinearColor& Color)
@@ -119,7 +212,7 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 		DrawRect(bFocus ? HudOrange : FLinearColor(1.f, 1.f, 1.f, 0.8f), CX - R, CY - R, R * 2.f, R * 2.f);
 	}
 
-	UFont* Medium = GEngine->GetMediumFont();
+	UFont* Medium = HudMedium();
 	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
 	auto Adapt = [PC](const FText& T) { return PC ? PC->AdaptPrompt(T.ToString()) : T.ToString(); };
 	float Y = CY + 60.f * UI;
@@ -156,8 +249,8 @@ void ALivreurHUD::DrawToolbar(ALivreurCharacter* Char)
 	const float Total = N * SlotW + (N - 1) * Gap;
 	const float X0 = (Canvas->ClipX - Total) * 0.5f;
 	const float Y0 = Canvas->ClipY - SlotH - 30.f * UI;
-	UFont* Small = GEngine->GetSmallFont();
-	UFont* Medium = GEngine->GetMediumFont();
+	UFont* Small = HudSmall();
+	UFont* Medium = HudMedium();
 	for (int32 i = 0; i < N; ++i)
 	{
 		const bool bSel = (int32)Char->GetTool() == i;
@@ -178,11 +271,11 @@ void ALivreurHUD::DrawStatus(ALivreurGameState* GS)
 	{
 		return;
 	}
-	UFont* Large = GEngine->GetLargeFont();
-	UFont* Medium = GEngine->GetMediumFont();
-	UFont* Small = GEngine->GetSmallFont();
+	UFont* Large = HudLarge();
+	UFont* Medium = HudMedium();
+	UFont* Small = HudSmall();
 	const float X = 24.f * UI, Y = 20.f * UI;
-	Panel(X - 10.f * UI, Y - 8.f * UI, 360.f * UI, 170.f * UI);
+	Panel(X - 10.f * UI, Y - 8.f * UI, 460.f * UI, 172.f * UI);
 	Text(TEXT("MEUBL'EXPRESS"), X, Y, HudOrange, Large, 0.9f);
 	Text(FString::Printf(TEXT("Caisse : %s"), *LivreurStatics::FormatMoney(GS->Money)), X, Y + 36.f * UI, FLinearColor::White, Medium, 1.f);
 	Text(FString::Printf(TEXT("Réputation : %.1f / 5    Jour %d"), GS->Reputation, GS->Day), X, Y + 62.f * UI, HudSoft, Medium, 1.f);
@@ -194,7 +287,7 @@ void ALivreurHUD::DrawStatus(ALivreurGameState* GS)
 	const bool bMax = Level >= LivreurProgress::MaxLevel();
 	Text(bMax ? FString::Printf(TEXT("Niveau %d (max)"), Level)
 		: FString::Printf(TEXT("Niveau %d — %d / %d XP"), Level, PS ? PS->XP : 0, Need), X, Y + 88.f * UI, FLinearColor(1.f, 0.85f, 0.3f), Medium, 1.f);
-	const float BarW = 330.f * UI, BarH = 8.f * UI, BarY = Y + 114.f * UI;
+	const float BarW = 430.f * UI, BarH = 8.f * UI, BarY = Y + 114.f * UI;
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X, BarY, BarW, BarH);
 	DrawRect(FLinearColor(1.f, 0.8f, 0.2f), X, BarY, BarW * (bMax ? 1.f : FMath::Clamp((PS ? PS->XP : 0) / (float)Need, 0.f, 1.f)), BarH);
 	Text(FString::Printf(TEXT("Équipe niv. %d — %d quartier(s) — Difficulté : %s"), GS->TeamLevel,
@@ -208,9 +301,9 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 	{
 		return;
 	}
-	UFont* Medium = GEngine->GetMediumFont();
-	UFont* Small = GEngine->GetSmallFont();
-	const float W = 470.f * UI;
+	UFont* Medium = HudMedium();
+	UFont* Small = HudSmall();
+	const float W = 580.f * UI;
 	const float X = Canvas->ClipX - W - 20.f * UI;
 	float Y = 20.f * UI;
 
@@ -272,7 +365,8 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 	Panel(X, Y, W, H);
 	float TY = Y + 8.f * UI;
 	const float TX = X + 14.f * UI;
-	Text(FString::Printf(TEXT("COMMANDE : %s"), Client ? *Client->Name : TEXT("?")), TX, TY, HudOrange, Medium, 1.05f);
+	Text(FString::Printf(TEXT("COMMANDE : %s%s"), Client ? *Client->Name : TEXT("?"),
+		C.OrderNumber > 1 ? *FString::Printf(TEXT("  (client fidèle, %de commande)"), C.OrderNumber) : TEXT("")), TX, TY, HudOrange, Medium, 1.05f);
 	TY += 28.f * UI;
 	Text(FString::Printf(TEXT("%s — %s"), Client && Client->Kind == EClientKind::Entreprise ? TEXT("Entreprise") : TEXT("Particulier"),
 		HouseDefs.IsValidIndex(C.HouseIndex) ? *HouseDefs[C.HouseIndex].Address : TEXT("")), TX, TY, HudSoft, Small, 1.f);
@@ -320,7 +414,7 @@ void ALivreurHUD::DrawCompass(ALivreurGameState* GS, ALivreurCharacter* Char)
 	const float X = (Canvas->ClipX - W) * 0.5f, Y = 18.f * UI;
 	Panel(X, Y, W, H);
 	// Graduations cardinales
-	UFont* Small = GEngine->GetSmallFont();
+	UFont* Small = HudSmall();
 	struct FCard { float Yaw; const TCHAR* Name; };
 	const FCard Cards[] = { { 0.f, TEXT("E") }, { 90.f, TEXT("S") }, { 180.f, TEXT("O") }, { -90.f, TEXT("N") } };
 	for (const FCard& Card : Cards)
@@ -336,14 +430,14 @@ void ALivreurHUD::DrawCompass(ALivreurGameState* GS, ALivreurCharacter* Char)
 	DrawRect(FLinearColor::White, X + W * 0.5f - 1.f, Y + H - 6.f * UI, 2.f, 6.f * UI);
 	const FString Arrow = FMath::Abs(Delta) > 90.f ? (Delta > 0.f ? TEXT("  >>") : TEXT("<<  ")) : TEXT("");
 	Text(FString::Printf(TEXT("%s%s — %d m%s"), Delta < -90.f ? *Arrow : TEXT(""), *Label, FMath::RoundToInt(Dist), Delta > 90.f ? *Arrow : TEXT("")),
-		Canvas->ClipX * 0.5f, Y + H + 6.f * UI, FLinearColor::White, GEngine->GetMediumFont(), 0.95f, true);
+		Canvas->ClipX * 0.5f, Y + H + 6.f * UI, FLinearColor::White, HudMedium(), 0.95f, true);
 }
 
 void ALivreurHUD::DrawNotifications()
 {
 	const float Now = GetWorld()->GetTimeSeconds();
 	Notifications.RemoveAll([Now](const FLivreurNotification& N) { return Now - N.Time > 9.f; });
-	UFont* Medium = GEngine->GetMediumFont();
+	UFont* Medium = HudMedium();
 	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
 	float Y = Canvas->ClipY - 140.f * UI - Notifications.Num() * 28.f * UI;
 	for (const FLivreurNotification& N : Notifications)
@@ -354,7 +448,7 @@ void ALivreurHUD::DrawNotifications()
 		Col.A = Alpha;
 		const FString Shown = PC ? PC->AdaptPrompt(N.Text) : N.Text;
 		float TW = 0.f, TH = 0.f;
-		GetTextSize(Shown, TW, TH, Medium, 0.9f * UI);
+		MeasureText(Shown, TW, TH, Medium, 0.9f);
 		Panel(14.f * UI, Y - 3.f * UI, TW + 20.f * UI, 26.f * UI, FLinearColor(0.f, 0.f, 0.f, 0.5f * Alpha));
 		Text(Shown, 24.f * UI, Y, Col, Medium, 0.9f);
 		Y += 28.f * UI;
@@ -382,10 +476,10 @@ void ALivreurHUD::DrawSummary(ALivreurGameState* GS)
 		return;
 	}
 	const FLivreurSummary& S = GS->LastSummary;
-	UFont* Large = GEngine->GetLargeFont();
-	UFont* Medium = GEngine->GetMediumFont();
-	const float W = 640.f * UI;
-	const float H = (230.f + S.Lines.Num() * 26.f) * UI;
+	UFont* Large = HudLarge();
+	UFont* Medium = HudMedium();
+	const float W = 800.f * UI;
+	const float H = (240.f + S.Lines.Num() * 28.f) * UI;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = Canvas->ClipY * 0.2f;
 	Panel(X, Y, W, H, FLinearColor(0.02f, 0.02f, 0.05f, 0.85f));
@@ -404,7 +498,7 @@ void ALivreurHUD::DrawSummary(ALivreurGameState* GS)
 	for (const FString& L : S.Lines)
 	{
 		Text(L, X + 30.f * UI, TY, HudSoft, Medium, 0.9f);
-		TY += 26.f * UI;
+		TY += 28.f * UI;
 	}
 	TY += 8.f * UI;
 	Text(FString::Printf(TEXT("« %s »"), *S.Quote), X + W * 0.5f, TY, FLinearColor(1.f, 0.6f, 0.85f), Medium, 0.95f, true);
@@ -421,8 +515,8 @@ void ALivreurHUD::DrawDriving(ALivreurCharacter* Char)
 	{
 		return;
 	}
-	UFont* Large = GEngine->GetLargeFont();
-	UFont* Small = GEngine->GetSmallFont();
+	UFont* Large = HudLarge();
+	UFont* Small = HudSmall();
 	const float X = Canvas->ClipX - 620.f * UI;
 	const float Y = Canvas->ClipY - 140.f * UI;
 	Panel(X, Y, 240.f * UI, 110.f * UI);
@@ -471,14 +565,22 @@ void ALivreurHUD::DrawHelp()
 	}
 	const int32 FirstToolLine = Lines.Num() + 1;
 	Lines.Append(ToolLines, UE_ARRAY_COUNT(ToolLines));
-	UFont* Small = GEngine->GetSmallFont();
+	UFont* Small = HudSmall();
 	const int32 N = Lines.Num();
 	const float X = 24.f * UI;
 	const float Y = 205.f * UI;
-	Panel(X - 10.f * UI, Y - 8.f * UI, 520.f * UI, (N * 21.f + 14.f) * UI);
+	const float LineH = 24.f * UI;
+	float MaxW = 0.f;
 	for (int32 i = 0; i < N; ++i)
 	{
-		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? HudOrange : (i >= FirstToolLine ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
+		float TW = 0.f, TH = 0.f;
+		MeasureText(Lines[i], TW, TH, Small, 1.f);
+		MaxW = FMath::Max(MaxW, TW);
+	}
+	Panel(X - 10.f * UI, Y - 8.f * UI, MaxW + 24.f * UI, N * LineH + 14.f * UI);
+	for (int32 i = 0; i < N; ++i)
+	{
+		Text(Lines[i], X, Y + i * LineH, i == 0 ? HudOrange : (i >= FirstToolLine ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
 	}
 }
 
@@ -685,10 +787,18 @@ void ALivreurHUD::DrawGPS(ALivreurGameState* GS, ALivreurCharacter* Char)
 		Instruction = FString::Printf(TEXT("Continuez tout droit sur %d m"), FMath::RoundToInt(TurnDist));
 		break;
 	}
-	UFont* Medium = GEngine->GetMediumFont();
-	UFont* Small = GEngine->GetSmallFont();
-	const float PanelH = 52.f * UI;
-	Panel(MinX - 4.f * UI, MinY - PanelH - 8.f * UI, Size + 8.f * UI, PanelH, FLinearColor(0.f, 0.f, 0.f, 0.7f));
-	Text(FString::Printf(TEXT("GPS — %s"), *Instruction), MinX + 6.f * UI, MinY - PanelH - 4.f * UI, FLinearColor(0.4f, 0.9f, 1.f), Medium, 0.85f);
-	Text(FString::Printf(TEXT("%s — %d m"), *Label, FMath::RoundToInt(Total)), MinX + 6.f * UI, MinY - PanelH + 22.f * UI, HudSoft, Small, 1.f);
+	UFont* Medium = HudMedium();
+	UFont* Small = HudSmall();
+	const FString Line1 = FString::Printf(TEXT("GPS — %s"), *Instruction);
+	const FString Line2 = FString::Printf(TEXT("%s — %d m"), *Label, FMath::RoundToInt(Total));
+	float W1 = 0.f, W2 = 0.f, TH = 0.f;
+	MeasureText(Line1, W1, TH, Medium, 0.95f);
+	MeasureText(Line2, W2, TH, Small, 1.f);
+	// Le panneau s'élargit vers la gauche si la consigne est plus longue que la carte.
+	const float PanelW = FMath::Max(Size + 8.f * UI, FMath::Max(W1, W2) + 20.f * UI);
+	const float PanelX = MaxX + 4.f * UI - PanelW;
+	const float PanelH = 58.f * UI;
+	Panel(PanelX, MinY - PanelH - 8.f * UI, PanelW, PanelH, FLinearColor(0.f, 0.f, 0.f, 0.72f));
+	Text(Line1, PanelX + 10.f * UI, MinY - PanelH - 4.f * UI, FLinearColor(0.4f, 0.9f, 1.f), Medium, 0.95f);
+	Text(Line2, PanelX + 10.f * UI, MinY - PanelH + 24.f * UI, HudSoft, Small, 1.f);
 }

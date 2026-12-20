@@ -146,7 +146,7 @@ void ALivreurCharacter::RefreshAppearance()
 	LivreurStatics::SetColor(FPArmR, A.ShirtColor);
 	LivreurStatics::SetColor(FPHandL, A.SkinColor);
 	LivreurStatics::SetColor(FPHandR, A.SkinColor);
-	NameTag->SetText(FText::FromString(A.Name));
+	LivreurStatics::SetText3D(NameTag, A.Name);
 }
 
 FString ALivreurCharacter::GetDisplayName() const

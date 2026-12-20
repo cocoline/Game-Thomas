@@ -35,22 +35,25 @@ AOrderBoard::AOrderBoard()
 		return T;
 	};
 
-	Frame = MakeBlock(TEXT("Frame"), FVector(0, 0, 200), FVector(10, 600, 310));
-	Title = MakeText(TEXT("Title"), FVector(6, 0, 328), 26.f, FColor::White);
-	Title->SetText(FText::FromString(TEXT("COMMANDES DU JOUR")));
+	// Grand tableau (960 x 470) pour que les bons restent lisibles de loin.
+	Frame = MakeBlock(TEXT("Frame"), FVector(0, 0, 255), FVector(10, 960, 470));
+	Title = MakeText(TEXT("Title"), FVector(6, 0, 520), 30.f, FColor::White);
+	LivreurStatics::SetText3D(Title, TEXT("COMMANDES DU JOUR"));
 
 	for (int32 i = 0; i < NumPanels; ++i)
 	{
-		const float Y = -190.f + i * 190.f;
-		Panels.Add(MakeBlock(*FString::Printf(TEXT("Panel%d"), i), FVector(6, Y, 200), FVector(4, 180, 210)));
-		UTextRenderComponent* T = MakeText(*FString::Printf(TEXT("PanelText%d"), i), FVector(9, Y, 296), 11.f, FColor(25, 25, 25));
+		const float Y = -315.f + i * 315.f;
+		Panels.Add(MakeBlock(*FString::Printf(TEXT("Panel%d"), i), FVector(6, Y, 305), FVector(4, 300, 330)));
+		UTextRenderComponent* T = MakeText(*FString::Printf(TEXT("PanelText%d"), i), FVector(9, Y, 462), 14.f, FColor(20, 20, 25));
 		T->SetVerticalAlignment(EVRTA_TextTop);
 		PanelTexts.Add(T);
 	}
 
-	AbandonButton = MakeBlock(TEXT("AbandonButton"), FVector(6, 0, 70), FVector(4, 260, 34));
-	AbandonText = MakeText(TEXT("AbandonText"), FVector(9, 0, 70), 14.f, FColor::White);
-	AbandonText->SetText(FText::FromString(TEXT("ABANDONNER LA COMMANDE")));
+	PlannedText = MakeText(TEXT("PlannedText"), FVector(9, 0, 118), 14.f, FColor(255, 215, 120));
+
+	AbandonButton = MakeBlock(TEXT("AbandonButton"), FVector(6, 0, 62), FVector(4, 320, 40));
+	AbandonText = MakeText(TEXT("AbandonText"), FVector(9, 0, 62), 17.f, FColor::White);
+	LivreurStatics::SetText3D(AbandonText, TEXT("ABANDONNER LA COMMANDE"));
 }
 
 void AOrderBoard::BeginPlay()
@@ -79,6 +82,7 @@ void AOrderBoard::Tick(float DeltaSeconds)
 void AOrderBoard::RefreshTexts()
 {
 	const ALivreurGameState* GS = GetWorld()->GetGameState<ALivreurGameState>();
+	constexpr int32 Wrap = 31;
 	for (int32 i = 0; i < NumPanels; ++i)
 	{
 		FString Txt = TEXT("\n\n(aucune commande)");
@@ -88,31 +92,58 @@ void AOrderBoard::RefreshTexts()
 			const FClientDef* Client = LivreurData::GetClient(C.ClientIndex);
 			const FHouseDef* House = LivreurData::GetHouses().IsValidIndex(C.HouseIndex) ? &LivreurData::GetHouses()[C.HouseIndex] : nullptr;
 			const int32 NumDemands = LivreurData::CountDemands(C.Demands);
-			TArray<FString> Items;
+			TArray<FString> Lines;
+			Lines.Add(FString::Printf(TEXT("COMMANDE %c"), TCHAR('A' + i)));
+			Lines.Add(LivreurStatics::WrapText(Client ? Client->Name : FString(TEXT("?")), Wrap));
+			Lines.Add(LivreurStatics::WrapText(FString::Printf(TEXT("%s - %s"),
+				Client && Client->Kind == EClientKind::Entreprise ? TEXT("Entreprise") : TEXT("Particulier"),
+				House ? *House->Address : TEXT("")), Wrap));
+			if (C.OrderNumber > 1)
+			{
+				Lines.Add(FString::Printf(TEXT("* CLIENT FIDÈLE (%de commande) *"), C.OrderNumber));
+			}
+			Lines.Add(TEXT(""));
 			for (const FName& Id : C.Items)
 			{
 				if (const FFurnitureDef* Def = LivreurData::FindFurniture(Id))
 				{
-					Items.Add(FString(TEXT("- ")) + Def->Name);
+					Lines.Add(LivreurStatics::WrapText(FString(TEXT("- ")) + Def->Name, Wrap));
 				}
 			}
-			Txt = FString::Printf(TEXT("COMMANDE %c\n%s\n(%s)\n%s\n\n%s\n\nExigences :\n%s\n%s\n\nDélai : %s\nPaiement : %s"),
-				TCHAR('A' + i),
-				Client ? *Client->Name : TEXT("?"),
-				Client && Client->Kind == EClientKind::Entreprise ? TEXT("Entreprise") : TEXT("Particulier"),
-				House ? *House->Address : TEXT(""),
-				*FString::Join(Items, TEXT("\n")),
-				*LivreurData::DescribeDemands(C.Demands),
-				NumDemands >= 3 ? TEXT("!!! CLIENT TRÈS EXIGEANT !!!") : (NumDemands > 0 ? TEXT("Client exigeant") : TEXT("")),
-				C.TimeLimit > 0.f ? *LivreurStatics::FormatTime(C.TimeLimit) : TEXT("sans limite"),
-				*LivreurStatics::FormatMoney(C.Reward));
+			Lines.Add(TEXT(""));
+			Lines.Add(LivreurStatics::WrapText(FString(TEXT("Exigences : ")) + LivreurData::DescribeDemands(C.Demands), Wrap));
+			if (NumDemands >= 3) { Lines.Add(TEXT("!!! TRÈS EXIGEANT !!!")); }
+			Lines.Add(TEXT(""));
+			Lines.Add(FString::Printf(TEXT("Délai : %s"), C.TimeLimit > 0.f ? *LivreurStatics::FormatTime(C.TimeLimit) : TEXT("sans limite")));
+			Lines.Add(FString::Printf(TEXT("Paiement : %s"), *LivreurStatics::FormatMoney(C.Reward)));
+			Txt = FString::Join(Lines, TEXT("\n"));
 		}
-		PanelTexts[i]->SetText(FText::FromString(Txt));
+		LivreurStatics::SetText3D(PanelTexts[i], Txt);
 	}
+
+	// Commandes promises par les clients fidèles
+	FString Planned;
+	if (GS && GS->Planned.Num() > 0)
+	{
+		TArray<FString> Parts;
+		for (const FLivreurPlannedOrder& P : GS->Planned)
+		{
+			if (const FClientDef* Client = LivreurData::GetClient(P.ClientIndex))
+			{
+				Parts.Add(P.Day <= GS->Day ? FString::Printf(TEXT("%s (aujourd'hui)"), *Client->Name)
+					: FString::Printf(TEXT("%s (jour %d)"), *Client->Name, P.Day));
+			}
+			if (Parts.Num() >= 4) { break; }
+		}
+		Planned = FString(TEXT("Prochaines commandes : ")) + FString::Join(Parts, TEXT(", "));
+	}
+	LivreurStatics::SetText3D(PlannedText, Planned);
+
 	const bool bActive = GS && GS->Active.IsValid();
 	AbandonButton->SetVisibility(bActive);
 	AbandonText->SetVisibility(bActive);
-	Title->SetText(FText::FromString(bActive ? TEXT("COMMANDE EN COURS — terminez-la d'abord !") : TEXT("COMMANDES DU JOUR — choisissez-en une")));
+	LivreurStatics::SetText3D(Title, FString::Printf(TEXT("%s  -  Jour %d"),
+		bActive ? TEXT("COMMANDE EN COURS : terminez-la d'abord !") : TEXT("COMMANDES DU JOUR : choisissez-en une"), GS ? GS->Day : 1));
 }
 
 int32 AOrderBoard::GetPanelIndex(const UPrimitiveComponent* Comp) const

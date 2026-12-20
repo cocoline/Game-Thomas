@@ -80,8 +80,8 @@ void ACartonActor::UpdateVisual()
 	const FFurnitureDef* Def = LivreurData::FindFurniture(FurnitureId);
 	const FString Label = FString::Printf(TEXT("MEUBL'EXPRESS\n%s\nColis %d/%d"),
 		Def ? *Def->Name : TEXT("?"), CartonIndex + 1, CartonCount);
-	LabelFront->SetText(FText::FromString(Label));
-	LabelBack->SetText(FText::FromString(Label));
+	LivreurStatics::SetText3D(LabelFront, Label);
+	LivreurStatics::SetText3D(LabelBack, Label);
 	LabelFront->SetRelativeLocationAndRotation(FVector(S.X * 0.5f + 0.6f, 0.f, S.Z * 0.5f), FRotator::ZeroRotator);
 	LabelBack->SetRelativeLocationAndRotation(FVector(-S.X * 0.5f - 0.6f, 0.f, S.Z * 0.5f), FRotator(0.f, 180.f, 0.f));
 	const float TextSize = FMath::Clamp((float)S.Z * 0.22f, 4.f, 8.f);

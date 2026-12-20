@@ -59,7 +59,6 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> SceneRoot;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> NpcRoot;
 	UPROPERTY(VisibleAnywhere) FMannequinParts Npc;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Beam;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> Sign;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> NpcName;
 

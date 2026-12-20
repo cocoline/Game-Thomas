@@ -110,6 +110,13 @@ Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiqu
 8. **Signature** — Parlez au client (E) : il évalue votre travail (étoiles), vous paie, laisse éventuellement un
    pourboire, et votre réputation évolue. La réputation débloque des commandes mieux payées.
 
+### Clients fidèles
+- Chaque client a une adresse attitrée : il est toujours livré au même endroit.
+- Un client satisfait (3 étoiles ou plus) peut repasser commande **le jour même ou un jour suivant**
+  (une journée = 3 livraisons). Ses prochaines commandes sont listées sous le tableau du dépôt.
+- Les commandes d'un client fidèle sont marquées « CLIENT FIDÈLE (n-ième commande) » et rapportent
+  +5 % par commande précédente (25 % max). L'historique des clients est sauvegardé.
+
 ### Difficulté (choisie en lançant une partie solo ou hébergée)
 | Mode | Délais | Dégâts / pénalités | Paie | XP |
 |---|---|---|---|---|

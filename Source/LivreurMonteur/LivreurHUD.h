@@ -43,7 +43,24 @@ protected:
 	FVector GetObjective(ALivreurGameState* GS, FString& OutLabel) const;
 
 	void Text(const FString& Str, float X, float Y, const FLinearColor& Color, UFont* Font, float Scale = 1.f, bool bCenter = false);
-	void Panel(float X, float Y, float W, float H, const FLinearColor& Color = FLinearColor(0.f, 0.f, 0.f, 0.55f));
+	/** Taille à l'écran d'un texte dessiné avec Text() (Scale sans le facteur UI). */
+	void MeasureText(const FString& Str, float& OutW, float& OutH, UFont* Font, float Scale = 1.f);
+	void Panel(float X, float Y, float W, float H, const FLinearColor& Color = FLinearColor(0.f, 0.f, 0.f, 0.62f));
+
+	/**
+	 * Polices du HUD : Roboto vectoriel, regénéré à la taille exacte d'affichage pour rester net
+	 * (au lieu d'agrandir les petites polices bitmap du moteur).
+	 */
+	UFont* HudSmall() { return GetRoleFont(0); }
+	UFont* HudMedium() { return GetRoleFont(1); }
+	UFont* HudLarge() { return GetRoleFont(2); }
+	UFont* GetRoleFont(int32 Role);
+	/** Police réelle à utiliser pour un rôle et une échelle donnés ; InOutScale devient l'échelle résiduelle. */
+	UFont* ResolveFont(UFont* Font, float& InOutScale);
+
+	UPROPERTY(Transient) TArray<TObjectPtr<UFont>> RoleFonts;
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<UFont>> SizedFonts;
+	bool bFontsInitialized = false;
 
 	TArray<FLivreurNotification> Notifications;
 	int32 LastSummarySerial = -1;

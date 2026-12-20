@@ -38,6 +38,16 @@ namespace LivreurStatics
 	/** Réglages communs d'un texte 3D (constructeur ou exécution). */
 	void SetupText(UTextRenderComponent* Text, float WorldSize, const FColor& Color);
 
+	/**
+	 * Police des textes 3D : remplace les caractères absents de la police par défaut des TextRender
+	 * (€, tirets longs, guillemets typographiques, œ…) par des équivalents qui s'affichent.
+	 */
+	FString Sanitize3D(const FString& In);
+	void SetText3D(UTextRenderComponent* Text, const FString& Str);
+
+	/** Coupe un texte en lignes d'au plus MaxChars caractères (sur les espaces). */
+	FString WrapText(const FString& In, int32 MaxChars);
+
 	void DisableCollision(UPrimitiveComponent* Comp);
 
 	/**

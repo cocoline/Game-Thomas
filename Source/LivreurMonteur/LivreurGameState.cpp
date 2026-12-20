@@ -27,6 +27,7 @@ void ALivreurGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(ALivreurGameState, Money);
 	DOREPLIFETIME(ALivreurGameState, Reputation);
 	DOREPLIFETIME(ALivreurGameState, Day);
+	DOREPLIFETIME(ALivreurGameState, Planned);
 	DOREPLIFETIME(ALivreurGameState, CompletedContracts);
 	DOREPLIFETIME(ALivreurGameState, Available);
 	DOREPLIFETIME(ALivreurGameState, Active);

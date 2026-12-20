@@ -27,6 +27,11 @@ public:
 	// Entreprise de l'hôte : paliers d'amélioration (outils, camion, dépôt)
 	UPROPERTY() TArray<int32> Upgrades;
 
+	// Historique des clients : adresse attitrée, nombre de commandes, commandes promises
+	UPROPERTY() TMap<int32, int32> ClientHomes;
+	UPROPERTY() TMap<int32, int32> ClientOrders;
+	UPROPERTY() TArray<FLivreurPlannedOrder> PlannedOrders;
+
 	// Réglages
 	UPROPERTY() uint8 Difficulty = 1;
 	UPROPERTY() float MusicVolume = 0.6f;

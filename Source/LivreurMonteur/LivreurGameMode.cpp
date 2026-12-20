@@ -325,19 +325,18 @@ void ALivreurGameMode::AddMoney(int32 Amount, const FString& Reason)
 // Commandes
 // ---------------------------------------------------------------------------
 
-FLivreurContract ALivreurGameMode::GenerateContract()
+FLivreurContract ALivreurGameMode::GenerateContract(int32 ForcedClient)
 {
 	ALivreurGameState* GS = GetLivreurGameState();
 	const TArray<FClientDef>& Clients = LivreurData::GetClients();
 	const TArray<FHouseDef>& HouseDefs = LivreurData::GetHouses();
 	const int32 TeamLevel = GS ? GS->TeamLevel : 1;
 	const ELivreurDifficulty Difficulty = GS ? GS->Difficulty : ELivreurDifficulty::Normal;
-	const int32 Districts = GS ? GS->UnlockedDistricts : 1;
 
 	// Les clients très exigeants n'apparaissent qu'avec le niveau
 	const int32 MaxDemands = LivreurProgress::MaxDemandsForLevel(TeamLevel, Difficulty);
-	int32 ClientIndex = 0;
-	for (int32 Try = 0; Try < 50; ++Try)
+	int32 ClientIndex = Clients.IsValidIndex(ForcedClient) ? ForcedClient : 0;
+	for (int32 Try = 0; Try < 50 && !Clients.IsValidIndex(ForcedClient); ++Try)
 	{
 		ClientIndex = FMath::RandRange(0, Clients.Num() - 1);
 		if (LivreurData::CountDemands(Clients[ClientIndex].Demands) > MaxDemands)
@@ -359,34 +358,20 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 	}
 	const FClientDef& Client = Clients[ClientIndex];
 
-	// Maison du bon type, de préférence libre
-	TArray<int32> Candidates;
-	auto IsHouseOpen = [this, &HouseDefs, Districts](int32 i)
-	{
-		return HouseDefs[i].District < Districts && Houses.IsValidIndex(i) && Houses[i] != nullptr;
-	};
-	for (int32 i = 0; i < HouseDefs.Num(); ++i)
-	{
-		if (HouseDefs[i].Kind != Client.Kind || !IsHouseOpen(i)) { continue; }
-		bool bUsed = GS && GS->Active.IsValid() && GS->Active.HouseIndex == i;
-		if (GS)
-		{
-			for (const FLivreurContract& C : GS->Available) { bUsed |= (C.HouseIndex == i); }
-		}
-		if (!bUsed) { Candidates.Add(i); }
-	}
-	if (Candidates.Num() == 0)
-	{
-		for (int32 i = 0; i < HouseDefs.Num(); ++i)
-		{
-			if (HouseDefs[i].Kind == Client.Kind && IsHouseOpen(i) && !(GS && GS->Active.IsValid() && GS->Active.HouseIndex == i)) { Candidates.Add(i); }
-		}
-	}
-
 	FLivreurContract C;
 	C.Id = ++ContractCounter;
 	C.ClientIndex = ClientIndex;
-	C.HouseIndex = Candidates.Num() > 0 ? Candidates[FMath::RandRange(0, Candidates.Num() - 1)] : 0;
+	C.HouseIndex = PickHouseForClient(ClientIndex);
+	C.OrderNumber = ClientOrders.FindRef(ClientIndex) + 1;
+	if (GS)
+	{
+		// Plusieurs commandes du même client en attente : elles sont numérotées à la suite.
+		if (GS->Active.IsValid() && GS->Active.ClientIndex == ClientIndex) { C.OrderNumber = FMath::Max(C.OrderNumber, GS->Active.OrderNumber + 1); }
+		for (const FLivreurContract& Other : GS->Available)
+		{
+			if (Other.ClientIndex == ClientIndex) { C.OrderNumber = FMath::Max(C.OrderNumber, Other.OrderNumber + 1); }
+		}
+	}
 	C.Demands = Client.Demands;
 	if (Difficulty == ELivreurDifficulty::Facile)
 	{
@@ -446,7 +431,70 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 	C.TimeLimit = 120.f + Distance / 1500.f * 2.f + Cartons * 25.f + PartCount * 7.f;
 	C.TimeLimit = FMath::RoundToFloat(C.TimeLimit * LivreurProgress::DifficultyTimeFactor(Difficulty) / 15.f) * 15.f; // 0 = sans limite
 	C.Reward = FMath::RoundToInt((Price * (1.f + 0.25f * LivreurData::CountDemands(C.Demands)) + 30.f) * LivreurProgress::DifficultyRewardFactor(Difficulty));
+	// Les clients fidèles paient un peu mieux (+5 % par commande précédente, 25 % max)
+	C.Reward = FMath::RoundToInt(C.Reward * (1.f + 0.05f * FMath::Min(C.OrderNumber - 1, 5)));
 	return C;
+}
+
+int32 ALivreurGameMode::PickHouseForClient(int32 ClientIndex)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	const TArray<FHouseDef>& HouseDefs = LivreurData::GetHouses();
+	const FClientDef* Client = LivreurData::GetClient(ClientIndex);
+	const int32 Districts = GS ? GS->UnlockedDistricts : 1;
+	if (!Client)
+	{
+		return 0;
+	}
+	auto IsActiveHouse = [GS](int32 i) { return GS && GS->Active.IsValid() && GS->Active.HouseIndex == i; };
+	auto IsUsable = [&](int32 i)
+	{
+		return HouseDefs.IsValidIndex(i) && HouseDefs[i].Kind == Client->Kind && HouseDefs[i].District < Districts
+			&& Houses.IsValidIndex(i) && Houses[i] != nullptr && !IsActiveHouse(i);
+	};
+
+	// Un client qui a déjà commandé habite toujours au même endroit.
+	if (const int32* Home = ClientHomes.Find(ClientIndex))
+	{
+		if (IsUsable(*Home))
+		{
+			return *Home;
+		}
+	}
+
+	TSet<int32> OtherHomes;
+	for (const TPair<int32, int32>& It : ClientHomes)
+	{
+		if (It.Key != ClientIndex) { OtherHomes.Add(It.Value); }
+	}
+	TSet<int32> OnBoard;
+	if (GS)
+	{
+		for (const FLivreurContract& C : GS->Available) { OnBoard.Add(C.HouseIndex); }
+	}
+
+	// Par ordre de préférence : maison libre et sans occupant, maison libre, n'importe quelle maison.
+	TArray<int32> Candidates;
+	for (int32 Pass = 0; Pass < 3 && Candidates.Num() == 0; ++Pass)
+	{
+		for (int32 i = 0; i < HouseDefs.Num(); ++i)
+		{
+			if (!IsUsable(i)) { continue; }
+			if (Pass == 0 && (OtherHomes.Contains(i) || OnBoard.Contains(i))) { continue; }
+			if (Pass == 1 && OnBoard.Contains(i)) { continue; }
+			Candidates.Add(i);
+		}
+	}
+	if (Candidates.Num() == 0)
+	{
+		return ClientHomes.Contains(ClientIndex) ? ClientHomes[ClientIndex] : 0;
+	}
+	const int32 House = Candidates[FMath::RandRange(0, Candidates.Num() - 1)];
+	if (!ClientHomes.Contains(ClientIndex) || !IsUsable(ClientHomes[ClientIndex]))
+	{
+		ClientHomes.Add(ClientIndex, House);
+	}
+	return House;
 }
 
 void ALivreurGameMode::RefillContracts()
@@ -455,6 +503,38 @@ void ALivreurGameMode::RefillContracts()
 	if (!GS)
 	{
 		return;
+	}
+	// Les commandes promises par les clients fidèles arrivent en priorité le jour prévu.
+	for (int32 i = 0; i < GS->Planned.Num(); )
+	{
+		const FLivreurPlannedOrder P = GS->Planned[i];
+		const bool bBusy = GS->Active.IsValid() && GS->Active.ClientIndex == P.ClientIndex;
+		if (P.Day > GS->Day || bBusy || !LivreurData::GetClient(P.ClientIndex))
+		{
+			++i;
+			continue;
+		}
+		int32 Slot = INDEX_NONE;
+		if (GS->Available.Num() >= 3)
+		{
+			// Tableau plein : la commande fidèle remplace la dernière commande ordinaire.
+			for (int32 k = GS->Available.Num() - 1; k >= 0; --k)
+			{
+				if (GS->Available[k].OrderNumber <= 1) { Slot = k; break; }
+			}
+			if (Slot == INDEX_NONE)
+			{
+				break; // que des commandes fidèles : on attend qu'une place se libère
+			}
+		}
+		const FLivreurContract C = GenerateContract(P.ClientIndex);
+		if (Slot == INDEX_NONE) { GS->Available.Add(C); }
+		else { GS->Available[Slot] = C; }
+		GS->Planned.RemoveAt(i);
+		if (const FClientDef* Client = LivreurData::GetClient(P.ClientIndex))
+		{
+			NotifyAll(FString::Printf(TEXT("Nouvelle commande de %s, client fidèle (%de commande) !"), *Client->Name, C.OrderNumber), ColInfo);
+		}
 	}
 	while (GS->Available.Num() < 3)
 	{
@@ -1034,6 +1114,30 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 	GS->CompletedContracts++;
 	GS->Day = 1 + GS->CompletedContracts / 3;
 
+	// Client fidèle : un client satisfait peut recommander, aujourd'hui ou un autre jour.
+	const int32 PreviousOrders = ClientOrders.FindRef(C.ClientIndex);
+	ClientOrders.Add(C.ClientIndex, FMath::Max(PreviousOrders, C.OrderNumber));
+	if (C.OrderNumber > 1)
+	{
+		Lines.Add(FString::Printf(TEXT("Client fidèle : %de commande"), C.OrderNumber));
+	}
+	bool bAlreadyPlanned = false;
+	for (const FLivreurPlannedOrder& P : GS->Planned) { bAlreadyPlanned |= (P.ClientIndex == C.ClientIndex); }
+	FString RepeatMessage;
+	if (!bAlreadyPlanned && Stars >= 3.f && FMath::FRand() < FMath::Lerp(0.3f, 0.75f, (Stars - 3.f) / 2.f))
+	{
+		FLivreurPlannedOrder P;
+		P.ClientIndex = C.ClientIndex;
+		const int32 Delay = FMath::RandRange(0, 2);
+		P.Day = GS->Day + Delay;
+		GS->Planned.Add(P);
+		const FString Name = Client ? Client->Name : FString(TEXT("Le client"));
+		RepeatMessage = Delay == 0
+			? FString::Printf(TEXT("%s est ravi(e) et repasse déjà commande aujourd'hui !"), *Name)
+			: FString::Printf(TEXT("%s est ravi(e) et repassera commande le jour %d."), *Name, P.Day);
+		Lines.Add(Delay == 0 ? FString(TEXT("Le client va repasser commande aujourd'hui")) : FString::Printf(TEXT("Le client repassera commande le jour %d"), P.Day));
+	}
+
 	FLivreurSummary Summary;
 	Summary.Serial = GS->LastSummary.Serial + 1;
 	Summary.ClientName = Client ? Client->Name : FString(TEXT("?"));
@@ -1064,6 +1168,10 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 
 	NotifyAll(FString::Printf(TEXT("Livraison terminée : %.1f/5 — %s gagnés. Retour au dépôt pour la prochaine commande !"),
 		Stars, *LivreurStatics::FormatMoney(Pay + Tip)), ColGood);
+	if (!RepeatMessage.IsEmpty())
+	{
+		NotifyAll(RepeatMessage, ColInfo);
+	}
 	LivreurAudio::PlayAll(this, ELivreurSound::DeliveryDone, FVector::ZeroVector, true);
 	AwardExperience(XPGain);
 	SaveCareer();
@@ -1082,6 +1190,7 @@ void ALivreurGameMode::LoadCareer()
 		GI->LoadCareer(GS->Money, GS->Reputation, GS->CompletedContracts);
 		GS->Day = 1 + GS->CompletedContracts / 3;
 		GS->Upgrades = GI->LoadUpgrades();
+		GI->LoadClientHistory(ClientHomes, ClientOrders, GS->Planned);
 	}
 }
 
@@ -1093,5 +1202,6 @@ void ALivreurGameMode::SaveCareer()
 	{
 		GI->SaveCareer(GS->Money, GS->Reputation, GS->CompletedContracts);
 		GI->SaveUpgrades(GS->Upgrades);
+		GI->SaveClientHistory(ClientHomes, ClientOrders, GS->Planned);
 	}
 }

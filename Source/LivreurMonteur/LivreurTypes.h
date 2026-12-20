@@ -155,9 +155,22 @@ struct FLivreurContract
 	UPROPERTY() float TimeLimit = 300.f;
 	UPROPERTY() float StartServerTime = 0.f;
 	UPROPERTY() int32 Reward = 0;
+	/** N-ième commande de ce client (2 et plus = client fidèle). */
+	UPROPERTY() int32 OrderNumber = 1;
 
 	bool IsValid() const { return Id > 0; }
 	bool Has(int32 Demand) const { return (Demands & Demand) != 0; }
+};
+
+/** Commande qu'un client satisfait a promis de passer un jour prochain. */
+USTRUCT(BlueprintType)
+struct FLivreurPlannedOrder
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 ClientIndex = 0;
+	/** Jour à partir duquel la commande arrive sur le tableau. */
+	UPROPERTY() int32 Day = 1;
 };
 
 /** Bilan affiché à tous les joueurs quand un client signe le bon de livraison. */

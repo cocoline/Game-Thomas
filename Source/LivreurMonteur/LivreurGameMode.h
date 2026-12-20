@@ -61,7 +61,10 @@ protected:
 	void AnnounceUnlocks(int32 FromLevel, int32 ToLevel);
 	void AwardExperience(int32 Amount);
 	void RefillContracts();
-	FLivreurContract GenerateContract();
+	/** ForcedClient : client imposé (commande promise d'un client fidèle), sinon tirage au hasard. */
+	FLivreurContract GenerateContract(int32 ForcedClient = INDEX_NONE);
+	/** Maison attitrée du client (attribuée à sa première commande). */
+	int32 PickHouseForClient(int32 ClientIndex);
 	void CompleteContract(AClientHouse* House);
 	void ClearContractActors(int32 ContractId, bool bKeepDelivered);
 	void ClearHouse(AClientHouse* House);
@@ -74,6 +77,10 @@ protected:
 
 	UPROPERTY() TArray<TObjectPtr<AClientHouse>> Houses;
 	UPROPERTY() TObjectPtr<ADeliveryTruck> Truck;
+
+	/** Client -> maison attitrée, et nombre de commandes déjà livrées par client. */
+	TMap<int32, int32> ClientHomes;
+	TMap<int32, int32> ClientOrders;
 
 	int32 ContractCounter = 0;
 	int32 SpawnCounter = 0;

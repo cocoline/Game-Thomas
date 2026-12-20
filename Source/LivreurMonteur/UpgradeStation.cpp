@@ -117,7 +117,7 @@ void AUpgradeStation::RefreshText()
 			*LivreurStatics::FormatMoney(LivreurProgress::TierCost(Kind, Next)),
 			(GS && GS->TeamLevel >= Req) ? TEXT("Disponible") : *FString::Printf(TEXT("Niveau d'équipe %d requis"), Req));
 	}
-	ScreenText->SetText(FText::FromString(Txt));
+	LivreurStatics::SetText3D(ScreenText, Txt);
 }
 
 FText AUpgradeStation::GetInteractText(const ALivreurCharacter* By, const UPrimitiveComponent* Comp) const

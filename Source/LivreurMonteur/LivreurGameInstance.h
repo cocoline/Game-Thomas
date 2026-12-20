@@ -54,6 +54,10 @@ public:
 	TArray<int32> LoadUpgrades() const;
 	void SaveUpgrades(const TArray<int32>& Upgrades);
 
+	/** Historique des clients de l'hôte (adresses, nombre de commandes, commandes promises). */
+	void LoadClientHistory(TMap<int32, int32>& OutHomes, TMap<int32, int32>& OutOrders, TArray<FLivreurPlannedOrder>& OutPlanned) const;
+	void SaveClientHistory(const TMap<int32, int32>& Homes, const TMap<int32, int32>& Orders, const TArray<FLivreurPlannedOrder>& Planned);
+
 	// Réglages
 	ELivreurDifficulty GetDifficulty() const;
 	void SetDifficulty(ELivreurDifficulty Difficulty);

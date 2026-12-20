@@ -35,6 +35,7 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> AbandonButton;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> Title;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> AbandonText;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> PlannedText;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Panels;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UTextRenderComponent>> PanelTexts;
 

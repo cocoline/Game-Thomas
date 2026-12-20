@@ -85,12 +85,12 @@ ADeliveryTruck::ADeliveryTruck()
 	LogoL->SetupAttachment(Body);
 	LivreurStatics::SetupText(LogoL, 46.f, FColor(255, 140, 0));
 	LogoL->SetRelativeLocationAndRotation(FVector(-110, -122, 40), FRotator(0, -90, 0));
-	LogoL->SetText(FText::FromString(TEXT("MEUBL'EXPRESS\nLivraison & Montage")));
+	LivreurStatics::SetText3D(LogoL, TEXT("MEUBL'EXPRESS\nLivraison & Montage"));
 	LogoR = CreateDefaultSubobject<UTextRenderComponent>(TEXT("LogoR"));
 	LogoR->SetupAttachment(Body);
 	LivreurStatics::SetupText(LogoR, 46.f, FColor(255, 140, 0));
 	LogoR->SetRelativeLocationAndRotation(FVector(-110, 122, 40), FRotator(0, 90, 0));
-	LogoR->SetText(FText::FromString(TEXT("MEUBL'EXPRESS\nLivraison & Montage")));
+	LivreurStatics::SetText3D(LogoR, TEXT("MEUBL'EXPRESS\nLivraison & Montage"));
 
 	Cargo.SetNum(NumSlots);
 }

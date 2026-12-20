@@ -103,6 +103,7 @@ void ULivreurGameInstance::SaveCareer(int32 Money, float Reputation, int32 Compl
 void ULivreurGameInstance::ResetCareer()
 {
 	SaveUpgrades(TArray<int32>());
+	SaveClientHistory(TMap<int32, int32>(), TMap<int32, int32>(), TArray<FLivreurPlannedOrder>());
 	SaveCareer(0, 3.f, 0);
 }
 
@@ -139,6 +140,23 @@ void ULivreurGameInstance::SaveUpgrades(const TArray<int32>& Upgrades)
 {
 	ULivreurSaveGame* S = GetOrCreateSave();
 	S->Upgrades = Upgrades;
+	UGameplayStatics::SaveGameToSlot(S, ProfileSlot, 0);
+}
+
+void ULivreurGameInstance::LoadClientHistory(TMap<int32, int32>& OutHomes, TMap<int32, int32>& OutOrders, TArray<FLivreurPlannedOrder>& OutPlanned) const
+{
+	const ULivreurSaveGame* S = const_cast<ULivreurGameInstance*>(this)->GetOrCreateSave();
+	OutHomes = S->ClientHomes;
+	OutOrders = S->ClientOrders;
+	OutPlanned = S->PlannedOrders;
+}
+
+void ULivreurGameInstance::SaveClientHistory(const TMap<int32, int32>& Homes, const TMap<int32, int32>& Orders, const TArray<FLivreurPlannedOrder>& Planned)
+{
+	ULivreurSaveGame* S = GetOrCreateSave();
+	S->ClientHomes = Homes;
+	S->ClientOrders = Orders;
+	S->PlannedOrders = Planned;
 	UGameplayStatics::SaveGameToSlot(S, ProfileSlot, 0);
 }
 

@@ -98,6 +98,64 @@ void LivreurStatics::SetupText(UTextRenderComponent* Text, float WorldSize, cons
 	Text->ComponentTags.AddUnique(TEXT("NoCol"));
 }
 
+FString LivreurStatics::Sanitize3D(const FString& In)
+{
+	FString Out;
+	Out.Reserve(In.Len() + 8);
+	for (const TCHAR Ch : In)
+	{
+		switch (Ch)
+		{
+		case 0x20AC: Out += TEXT("EUR"); break;          // €
+		case 0x2014: case 0x2013: case 0x2212: Out += TEXT("-"); break; // — – −
+		case 0x2026: Out += TEXT("..."); break;          // …
+		case 0x2019: case 0x2018: Out += TEXT("'"); break;
+		case 0x201C: case 0x201D: case 0x00AB: case 0x00BB: Out += TEXT("\""); break; // “ ” « »
+		case 0x0153: Out += TEXT("oe"); break;           // œ
+		case 0x0152: Out += TEXT("OE"); break;           // Œ
+		case 0x00D7: Out += TEXT("x"); break;            // ×
+		case 0x2022: case 0x00B7: Out += TEXT("-"); break; // • ·
+		case 0x00A0: case 0x202F: Out += TEXT(" "); break; // espaces insécables
+		default:
+			if (Ch < 0x0100) { Out.AppendChar(Ch); }
+			break;
+		}
+	}
+	return Out;
+}
+
+void LivreurStatics::SetText3D(UTextRenderComponent* Text, const FString& Str)
+{
+	if (Text)
+	{
+		Text->SetText(FText::FromString(Sanitize3D(Str)));
+	}
+}
+
+FString LivreurStatics::WrapText(const FString& In, int32 MaxChars)
+{
+	TArray<FString> Paragraphs;
+	In.ParseIntoArray(Paragraphs, TEXT("\n"), false);
+	TArray<FString> OutLines;
+	for (const FString& P : Paragraphs)
+	{
+		TArray<FString> Words;
+		P.ParseIntoArray(Words, TEXT(" "));
+		FString Line;
+		for (const FString& W : Words)
+		{
+			if (!Line.IsEmpty() && Line.Len() + 1 + W.Len() > MaxChars)
+			{
+				OutLines.Add(Line);
+				Line.Reset();
+			}
+			Line += Line.IsEmpty() ? W : FString(TEXT(" ")) + W;
+		}
+		OutLines.Add(Line);
+	}
+	return FString::Join(OutLines, TEXT("\n"));
+}
+
 UTextRenderComponent* LivreurStatics::AddText(AActor* Owner, USceneComponent* Parent, const FString& Text, const FVector& Location,
 	const FRotator& Rotation, float WorldSize, const FColor& Color)
 {
@@ -108,7 +166,7 @@ UTextRenderComponent* LivreurStatics::AddText(AActor* Owner, USceneComponent* Pa
 	UTextRenderComponent* Comp = NewObject<UTextRenderComponent>(Owner);
 	Comp->SetMobility(EComponentMobility::Movable);
 	SetupText(Comp, WorldSize, Color);
-	Comp->SetText(FText::FromString(Text));
+	SetText3D(Comp, Text);
 	Comp->SetRelativeLocationAndRotation(Location, Rotation);
 	Comp->SetupAttachment(Parent ? Parent : Owner->GetRootComponent());
 	Comp->RegisterComponent();
