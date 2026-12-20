@@ -592,7 +592,7 @@ FVector LivreurData::GetCartonSize(ECartonSize Size)
 FVector LivreurLayout::DepotCenter() { return FVector(0.f, -2700.f, 0.f); }
 FVector LivreurLayout::DepotDeliveryPoint() { return FVector(0.f, -1900.f, 0.f); }
 FTransform LivreurLayout::TruckParking() { return FTransform(FRotator(0.f, 90.f, 0.f), FVector(0.f, -1150.f, 150.f)); }
-FTransform LivreurLayout::BoardTransform() { return FTransform(FRotator(0.f, 0.f, 0.f), FVector(-1585.f, -2500.f, 0.f)); }
+FTransform LivreurLayout::BoardTransform() { return FTransform(FRotator(0.f, 0.f, 0.f), FVector(-1548.f, -2500.f, 0.f)); }
 FTransform LivreurLayout::DumpsterTransform() { return FTransform(FRotator(0.f, 180.f, 0.f), FVector(2000.f, -1450.f, 0.f)); }
 
 FVector LivreurLayout::CartonSpawnLocation(int32 Index)
@@ -605,7 +605,8 @@ FVector LivreurLayout::CartonSpawnLocation(int32 Index)
 FTransform LivreurLayout::PlayerSpawn(int32 Index)
 {
 	const int32 I = Index % 4;
-	return FTransform(FRotator(0.f, 90.f, 0.f), FVector(-300.f + I * 200.f, -1950.f, 110.f));
+	// Les joueurs apparaissent face au tableau des commandes (mur ouest du dépôt).
+	return FTransform(FRotator(0.f, 195.f, 0.f), FVector(-500.f + I * 150.f, -2100.f, 110.f));
 }
 
 bool LivreurLayout::IsNearDepot(const FVector& Location)

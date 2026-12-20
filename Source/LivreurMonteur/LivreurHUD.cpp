@@ -429,8 +429,8 @@ void ALivreurHUD::DrawHelp()
 	static const TCHAR* Lines[] = {
 		TEXT("COMMANDES  (F1 / H pour masquer)"),
 		TEXT("ZQSD / WASD : se déplacer     Maj : courir     Espace : sauter"),
-		TEXT("E : prendre / poser / charger / conduire / parler"),
-		TEXT("Clic gauche maintenu : utiliser l'outil (ouvrir, monter)"),
+		TEXT("E ou clic gauche : prendre / poser / charger / conduire / parler"),
+		TEXT("Clic gauche maintenu sur un carton ou un kit : utiliser l'outil"),
 		TEXT("R ou clic droit : pivoter l'objet porté"),
 		TEXT("1 Mains  2 Cutter  3 Tournevis  4 Clé Allen  5 Marteau"),
 		TEXT("Échap / P : menu"),

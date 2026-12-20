@@ -513,8 +513,28 @@ void ALivreurCharacter::Input_Interact()
 
 void ALivreurCharacter::Input_UseStart()
 {
-	bUseHeld = true;
+	// Clic gauche : action d'outil si la cible en propose une (ouvrir, monter),
+	// sinon il fait la même chose que E (prendre, poser, charger, tableau, client...).
+	if (!Seat.Truck && !Carried)
+	{
+		if (ILivreurInteractable* I = Cast<ILivreurInteractable>(FocusActor.Get()))
+		{
+			FText UseText;
+			float Duration = 0.f;
+			if (I->GetUseInfo(this, CurrentTool, UseText, Duration) && Duration > 0.f)
+			{
+				bUseHeld = true;
+				UseElapsed = 0.f;
+				return;
+			}
+		}
+	}
+	bUseHeld = false;
 	UseElapsed = 0.f;
+	if (!Seat.Truck)
+	{
+		Input_Interact();
+	}
 }
 
 void ALivreurCharacter::Input_UseStop()

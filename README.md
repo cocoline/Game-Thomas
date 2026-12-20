@@ -56,7 +56,7 @@ de `/Engine/BasicShapes` et de la carte `Entry`.
 | Courir | Maj gauche |
 | Sauter / frein à main (camion) | Espace |
 | Interagir (prendre, poser, charger, monter dans le camion, parler au client, tableau des commandes) | E |
-| Utiliser l'outil (maintenir) | Clic gauche |
+| Utiliser l'outil (maintenir) — sinon, même effet que E | Clic gauche |
 | Pivoter l'objet porté | R ou clic droit |
 | Outils : Mains, Cutter, Tournevis, Clé Allen, Marteau | 1–5 (rangée du haut AZERTY ou pavé numérique), molette |
 | Aide | F1 ou H |
