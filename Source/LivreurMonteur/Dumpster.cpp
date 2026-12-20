@@ -5,6 +5,7 @@
 #include "LivreurData.h"
 #include "PackagingActor.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 
 ADumpster::ADumpster()
 {

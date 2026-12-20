@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "Templates/Function.h"
 #include "GameFramework/Actor.h"
 #include "LivreurTypes.h"
 #include "LivreurMannequin.generated.h"

@@ -127,7 +127,11 @@ FString ULivreurGameInstance::GetGameMapPath() const
 IOnlineSessionPtr ULivreurGameInstance::GetSessionInterface() const
 {
 	IOnlineSubsystem* OSS = IOnlineSubsystem::Get();
-	return OSS ? OSS->GetSessionInterface() : nullptr;
+	if (OSS)
+	{
+		return OSS->GetSessionInterface();
+	}
+	return IOnlineSessionPtr();
 }
 
 void ULivreurGameInstance::StartSolo()

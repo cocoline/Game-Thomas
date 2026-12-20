@@ -18,9 +18,9 @@ void FMannequinParts::ForEachMesh(TFunctionRef<void(UStaticMeshComponent*)> Fn) 
 
 namespace
 {
-	const float HeadZ = 167.f;
-	const float ShoulderZ = 145.f;
-	const float HipZ = 90.f;
+	const float MqHeadZ = 167.f;
+	const float MqShoulderZ = 145.f;
+	const float MqHipZ = 90.f;
 }
 
 void LivreurMannequin::Create(AActor* Owner, USceneComponent* Parent, FMannequinParts& P, const TCHAR* Prefix)
@@ -49,8 +49,8 @@ void LivreurMannequin::Create(AActor* Owner, USceneComponent* Parent, FMannequin
 
 	P.Root = Scene(TEXT("Root"), Parent, FVector::ZeroVector);
 
-	P.HipL = Scene(TEXT("HipL"), P.Root, FVector(0.f, -12.f, HipZ));
-	P.HipR = Scene(TEXT("HipR"), P.Root, FVector(0.f, 12.f, HipZ));
+	P.HipL = Scene(TEXT("HipL"), P.Root, FVector(0.f, -12.f, MqHipZ));
+	P.HipR = Scene(TEXT("HipR"), P.Root, FVector(0.f, 12.f, MqHipZ));
 	P.LegL = Mesh(TEXT("LegL"), P.HipL, EShape::Cube, FVector(0.f, 0.f, -43.f), FVector(18.f, 17.f, 86.f));
 	P.LegR = Mesh(TEXT("LegR"), P.HipR, EShape::Cube, FVector(0.f, 0.f, -43.f), FVector(18.f, 17.f, 86.f));
 	P.ShoeL = Mesh(TEXT("ShoeL"), P.HipL, EShape::Cube, FVector(5.f, 0.f, -86.f), FVector(28.f, 19.f, 8.f));
@@ -60,19 +60,19 @@ void LivreurMannequin::Create(AActor* Owner, USceneComponent* Parent, FMannequin
 	P.Belt = Mesh(TEXT("Belt"), P.Root, EShape::Cube, FVector(0.f, 0.f, 92.f), FVector(28.f, 48.f, 6.f));
 	P.Logo = Mesh(TEXT("Logo"), P.Root, EShape::Cube, FVector(13.5f, 10.f, 132.f), FVector(1.f, 12.f, 8.f));
 
-	P.ShoulderL = Scene(TEXT("ShoulderL"), P.Root, FVector(0.f, -30.f, ShoulderZ));
-	P.ShoulderR = Scene(TEXT("ShoulderR"), P.Root, FVector(0.f, 30.f, ShoulderZ));
+	P.ShoulderL = Scene(TEXT("ShoulderL"), P.Root, FVector(0.f, -30.f, MqShoulderZ));
+	P.ShoulderR = Scene(TEXT("ShoulderR"), P.Root, FVector(0.f, 30.f, MqShoulderZ));
 	P.ArmL = Mesh(TEXT("ArmL"), P.ShoulderL, EShape::Cube, FVector(0.f, 0.f, -29.f), FVector(13.f, 13.f, 58.f));
 	P.ArmR = Mesh(TEXT("ArmR"), P.ShoulderR, EShape::Cube, FVector(0.f, 0.f, -29.f), FVector(13.f, 13.f, 58.f));
 	P.HandL = Mesh(TEXT("HandL"), P.ShoulderL, EShape::Sphere, FVector(0.f, 0.f, -62.f), FVector(13.f, 13.f, 13.f));
 	P.HandR = Mesh(TEXT("HandR"), P.ShoulderR, EShape::Sphere, FVector(0.f, 0.f, -62.f), FVector(13.f, 13.f, 13.f));
 
-	P.Head = Mesh(TEXT("Head"), P.Root, EShape::Sphere, FVector(0.f, 0.f, HeadZ), FVector(30.f, 30.f, 32.f));
-	P.EyeL = Mesh(TEXT("EyeL"), P.Root, EShape::Sphere, FVector(13.f, -6.f, HeadZ + 3.f), FVector(5.f, 5.f, 5.f));
-	P.EyeR = Mesh(TEXT("EyeR"), P.Root, EShape::Sphere, FVector(13.f, 6.f, HeadZ + 3.f), FVector(5.f, 5.f, 5.f));
-	P.HatMain = Mesh(TEXT("HatMain"), P.Root, EShape::Cylindre, FVector(0.f, 0.f, HeadZ + 18.f), FVector(32.f, 32.f, 10.f));
-	P.HatExtra = Mesh(TEXT("HatExtra"), P.Root, EShape::Cube, FVector(18.f, 0.f, HeadZ + 14.f), FVector(18.f, 22.f, 2.f));
-	P.Accessory = Mesh(TEXT("Accessory"), P.Root, EShape::Cube, FVector(15.f, 0.f, HeadZ + 4.f), FVector(3.f, 26.f, 6.f));
+	P.Head = Mesh(TEXT("Head"), P.Root, EShape::Sphere, FVector(0.f, 0.f, MqHeadZ), FVector(30.f, 30.f, 32.f));
+	P.EyeL = Mesh(TEXT("EyeL"), P.Root, EShape::Sphere, FVector(13.f, -6.f, MqHeadZ + 3.f), FVector(5.f, 5.f, 5.f));
+	P.EyeR = Mesh(TEXT("EyeR"), P.Root, EShape::Sphere, FVector(13.f, 6.f, MqHeadZ + 3.f), FVector(5.f, 5.f, 5.f));
+	P.HatMain = Mesh(TEXT("HatMain"), P.Root, EShape::Cylindre, FVector(0.f, 0.f, MqHeadZ + 18.f), FVector(32.f, 32.f, 10.f));
+	P.HatExtra = Mesh(TEXT("HatExtra"), P.Root, EShape::Cube, FVector(18.f, 0.f, MqHeadZ + 14.f), FVector(18.f, 22.f, 2.f));
+	P.Accessory = Mesh(TEXT("Accessory"), P.Root, EShape::Cube, FVector(15.f, 0.f, MqHeadZ + 4.f), FVector(3.f, 26.f, 6.f));
 }
 
 void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
@@ -92,8 +92,8 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 	ConfigureShape(P.Torso, EShape::Cube, FVector(0.f, 0.f, 120.f), FVector(TorsoX, TorsoY, 60.f));
 	ConfigureShape(P.Belt, EShape::Cube, FVector(0.f, 0.f, 92.f), FVector(TorsoX + 2.f, TorsoY + 2.f, 6.f));
 	ConfigureShape(P.Logo, EShape::Cube, FVector(TorsoX * 0.5f + 0.5f, TorsoY * 0.2f, 132.f), FVector(1.f, 12.f, 8.f));
-	P.ShoulderL->SetRelativeLocation(FVector(0.f, -(TorsoY * 0.5f + 7.f), ShoulderZ));
-	P.ShoulderR->SetRelativeLocation(FVector(0.f, (TorsoY * 0.5f + 7.f), ShoulderZ));
+	P.ShoulderL->SetRelativeLocation(FVector(0.f, -(TorsoY * 0.5f + 7.f), MqShoulderZ));
+	P.ShoulderR->SetRelativeLocation(FVector(0.f, (TorsoY * 0.5f + 7.f), MqShoulderZ));
 
 	SetColor(P.Torso, A.ShirtColor);
 	SetColor(P.ArmL, A.ShirtColor);
@@ -111,7 +111,7 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 	SetColor(P.EyeR, Dark);
 
 	// Chapeau
-	const float H = HeadZ;
+	const float H = MqHeadZ;
 	bool bMain = true, bExtra = true;
 	switch (A.HatType)
 	{

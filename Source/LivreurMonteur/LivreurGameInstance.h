@@ -8,6 +8,8 @@
 #include "LivreurGameInstance.generated.h"
 
 class FOnlineSessionSearch;
+class UNetDriver;
+class UWorld;
 class ULivreurSaveGame;
 
 struct FLivreurServerEntry

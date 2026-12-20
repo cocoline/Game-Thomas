@@ -6,6 +6,7 @@
 #include "PlacementMarker.h"
 #include "Components/StaticMeshComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "Engine/World.h"
 
 AFurnitureActor::AFurnitureActor()
 {
@@ -156,7 +157,7 @@ FVector AFurnitureActor::GetHalfExtent() const
 FString AFurnitureActor::GetItemName() const
 {
 	const FFurnitureDef* Def = GetDef();
-	return Def ? Def->Name : TEXT("le meuble");
+	return Def ? Def->Name : FString(TEXT("le meuble"));
 }
 
 float AFurnitureActor::GetSpeedFactor() const

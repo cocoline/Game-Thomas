@@ -7,9 +7,9 @@ FLinearColor LivreurData::SRGB(uint8 R, uint8 G, uint8 B)
 
 namespace
 {
-	using namespace LivreurData;
+	using LivreurData::SRGB;
 
-	FFurniturePartDef P(const TCHAR* Name, EShape Shape, const FVector& Center, const FVector& Size, const FLinearColor& Color, ELivreurTool Tool)
+	FFurniturePartDef MakePartDef(const TCHAR* Name, EShape Shape, const FVector& Center, const FVector& Size, const FLinearColor& Color, ELivreurTool Tool)
 	{
 		FFurniturePartDef D;
 		D.Name = Name;
@@ -51,131 +51,131 @@ namespace
 
 		{
 			FFurnitureDef D; D.Id = TEXT("chaise"); D.Name = TEXT("Chaise ASSIZ"); D.CartonSize = ECartonSize::Petit; D.Price = 45; D.SpeedFactor = 0.95f;
-			D.Parts.Add(P(TEXT("l'assise"), S::Cube, FVector(0, 0, 45), FVector(45, 45, 5), BoisClair, T::Mains));
-			D.Parts.Add(P(TEXT("le pied avant gauche"), S::Cube, FVector(18, -18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied avant droit"), S::Cube, FVector(18, 18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied arrière gauche"), S::Cube, FVector(-18, -18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied arrière droit"), S::Cube, FVector(-18, 18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le dossier"), S::Cube, FVector(-20, 0, 72), FVector(4, 45, 50), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("l'assise"), S::Cube, FVector(0, 0, 45), FVector(45, 45, 5), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le pied avant gauche"), S::Cube, FVector(18, -18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied avant droit"), S::Cube, FVector(18, 18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied arrière gauche"), S::Cube, FVector(-18, -18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied arrière droit"), S::Cube, FVector(-18, 18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le dossier"), S::Cube, FVector(-20, 0, 72), FVector(4, 45, 50), BoisClair, T::Tournevis));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("table"); D.Name = TEXT("Table TABLO RASA"); D.CartonSize = ECartonSize::Grand; D.Price = 120; D.SpeedFactor = 0.75f; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le plateau"), S::Cube, FVector(0, 0, 74), FVector(140, 80, 4), BoisClair, T::Mains));
-			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(62, 32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(62, -32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-62, 32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-62, -32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("la traverse"), S::Cube, FVector(0, 0, 20), FVector(118, 4, 4), BoisFonce, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("le plateau"), S::Cube, FVector(0, 0, 74), FVector(140, 80, 4), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le pied 1"), S::Cube, FVector(62, 32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied 2"), S::Cube, FVector(62, -32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied 3"), S::Cube, FVector(-62, 32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied 4"), S::Cube, FVector(-62, -32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("la traverse"), S::Cube, FVector(0, 0, 20), FVector(118, 4, 4), BoisFonce, T::Marteau));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("biblio"); D.Name = TEXT("Bibliothèque LIVR'ÉTAGÈRE"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 160; D.SpeedFactor = 0.65f; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le montant gauche"), S::Cube, FVector(0, -40, 100), FVector(30, 2, 200), BoisClair, T::Mains));
-			D.Parts.Add(P(TEXT("le montant droit"), S::Cube, FVector(0, 40, 100), FVector(30, 2, 200), BoisClair, T::Mains));
-			D.Parts.Add(P(TEXT("l'étagère du bas"), S::Cube, FVector(0, 0, 5), FVector(30, 78, 2), BoisClair, T::Tournevis));
-			D.Parts.Add(P(TEXT("l'étagère 2"), S::Cube, FVector(0, 0, 50), FVector(30, 78, 2), BoisClair, T::Marteau));
-			D.Parts.Add(P(TEXT("l'étagère 3"), S::Cube, FVector(0, 0, 100), FVector(30, 78, 2), BoisClair, T::Marteau));
-			D.Parts.Add(P(TEXT("l'étagère 4"), S::Cube, FVector(0, 0, 150), FVector(30, 78, 2), BoisClair, T::Marteau));
-			D.Parts.Add(P(TEXT("le chapeau"), S::Cube, FVector(0, 0, 199), FVector(30, 82, 2), BoisClair, T::Tournevis));
-			D.Parts.Add(P(TEXT("le panneau arrière"), S::Cube, FVector(-14.5f, 0, 100), FVector(1, 80, 200), Blanc, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("le montant gauche"), S::Cube, FVector(0, -40, 100), FVector(30, 2, 200), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le montant droit"), S::Cube, FVector(0, 40, 100), FVector(30, 2, 200), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("l'étagère du bas"), S::Cube, FVector(0, 0, 5), FVector(30, 78, 2), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("l'étagère 2"), S::Cube, FVector(0, 0, 50), FVector(30, 78, 2), BoisClair, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("l'étagère 3"), S::Cube, FVector(0, 0, 100), FVector(30, 78, 2), BoisClair, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("l'étagère 4"), S::Cube, FVector(0, 0, 150), FVector(30, 78, 2), BoisClair, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("le chapeau"), S::Cube, FVector(0, 0, 199), FVector(30, 82, 2), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le panneau arrière"), S::Cube, FVector(-14.5f, 0, 100), FVector(1, 80, 200), Blanc, T::Marteau));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("bureau"); D.Name = TEXT("Bureau BURÔ KRATT"); D.CartonSize = ECartonSize::Grand; D.Price = 140; D.SpeedFactor = 0.7f; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le flanc gauche"), S::Cube, FVector(0, -58, 36), FVector(58, 3, 72), Blanc, T::Mains));
-			D.Parts.Add(P(TEXT("le flanc droit"), S::Cube, FVector(0, 58, 36), FVector(58, 3, 72), Blanc, T::Mains));
-			D.Parts.Add(P(TEXT("le panneau de fond"), S::Cube, FVector(-26, 0, 50), FVector(3, 113, 40), Blanc, T::CleAllen));
-			D.Parts.Add(P(TEXT("le plateau"), S::Cube, FVector(0, 0, 74), FVector(62, 122, 3), BoisClair, T::Tournevis));
-			D.Parts.Add(P(TEXT("le tiroir"), S::Cube, FVector(5, 30, 62), FVector(50, 50, 14), Blanc, T::Mains));
-			D.Parts.Add(P(TEXT("la poignée du tiroir"), S::Cube, FVector(31, 30, 62), FVector(2, 14, 2), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le flanc gauche"), S::Cube, FVector(0, -58, 36), FVector(58, 3, 72), Blanc, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le flanc droit"), S::Cube, FVector(0, 58, 36), FVector(58, 3, 72), Blanc, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le panneau de fond"), S::Cube, FVector(-26, 0, 50), FVector(3, 113, 40), Blanc, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le plateau"), S::Cube, FVector(0, 0, 74), FVector(62, 122, 3), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le tiroir"), S::Cube, FVector(5, 30, 62), FVector(50, 50, 14), Blanc, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("la poignée du tiroir"), S::Cube, FVector(31, 30, 62), FVector(2, 14, 2), Metal, T::Tournevis));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("lit"); D.Name = TEXT("Lit DODO EXPRESS"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 260; D.SpeedFactor = 0.55f;
-			D.Parts.Add(P(TEXT("le côté gauche du cadre"), S::Cube, FVector(0, -80, 20), FVector(200, 5, 25), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le côté droit du cadre"), S::Cube, FVector(0, 80, 20), FVector(200, 5, 25), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied de lit"), S::Cube, FVector(98, 0, 20), FVector(5, 160, 25), BoisFonce, T::CleAllen));
-			D.Parts.Add(P(TEXT("la tête de lit"), S::Cube, FVector(-100, 0, 50), FVector(6, 170, 90), BoisFonce, T::Tournevis));
-			D.Parts.Add(P(TEXT("le sommier à lattes"), S::Cube, FVector(0, 0, 27), FVector(192, 155, 3), BoisClair, T::Mains));
-			D.Parts.Add(P(TEXT("le matelas"), S::Cube, FVector(0, 0, 39), FVector(192, 155, 20), Matelas, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le côté gauche du cadre"), S::Cube, FVector(0, -80, 20), FVector(200, 5, 25), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le côté droit du cadre"), S::Cube, FVector(0, 80, 20), FVector(200, 5, 25), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied de lit"), S::Cube, FVector(98, 0, 20), FVector(5, 160, 25), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("la tête de lit"), S::Cube, FVector(-100, 0, 50), FVector(6, 170, 90), BoisFonce, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le sommier à lattes"), S::Cube, FVector(0, 0, 27), FVector(192, 155, 3), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le matelas"), S::Cube, FVector(0, 0, 39), FVector(192, 155, 20), Matelas, T::Mains));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("armoire"); D.Name = TEXT("Armoire PENDERIE LAURETTE"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 3; D.Price = 320; D.SpeedFactor = 0.5f; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le côté gauche"), S::Cube, FVector(0, -50, 100), FVector(60, 2, 200), Blanc, T::Mains));
-			D.Parts.Add(P(TEXT("le côté droit"), S::Cube, FVector(0, 50, 100), FVector(60, 2, 200), Blanc, T::Mains));
-			D.Parts.Add(P(TEXT("le fond du caisson"), S::Cube, FVector(0, 0, 2), FVector(60, 98, 4), Blanc, T::CleAllen));
-			D.Parts.Add(P(TEXT("le dessus du caisson"), S::Cube, FVector(0, 0, 199), FVector(60, 102, 2), Blanc, T::CleAllen));
-			D.Parts.Add(P(TEXT("le panneau arrière"), S::Cube, FVector(-29.5f, 0, 100), FVector(1, 100, 200), Blanc, T::Marteau));
-			D.Parts.Add(P(TEXT("la tringle"), S::Cylindre, FVector(0, 0, 175), FVector(3, 3, 96), Metal, T::Mains));
-			D.Parts.Add(P(TEXT("la porte gauche"), S::Cube, FVector(31, -25, 101), FVector(2, 49, 196), BoisClair, T::Tournevis));
-			D.Parts.Add(P(TEXT("la porte droite"), S::Cube, FVector(31, 25, 101), FVector(2, 49, 196), BoisClair, T::Tournevis));
-			D.Parts.Add(P(TEXT("les poignées"), S::Cube, FVector(33, 0, 105), FVector(3, 14, 18), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le côté gauche"), S::Cube, FVector(0, -50, 100), FVector(60, 2, 200), Blanc, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le côté droit"), S::Cube, FVector(0, 50, 100), FVector(60, 2, 200), Blanc, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le fond du caisson"), S::Cube, FVector(0, 0, 2), FVector(60, 98, 4), Blanc, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le dessus du caisson"), S::Cube, FVector(0, 0, 199), FVector(60, 102, 2), Blanc, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le panneau arrière"), S::Cube, FVector(-29.5f, 0, 100), FVector(1, 100, 200), Blanc, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("la tringle"), S::Cylindre, FVector(0, 0, 175), FVector(3, 3, 96), Metal, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("la porte gauche"), S::Cube, FVector(31, -25, 101), FVector(2, 49, 196), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("la porte droite"), S::Cube, FVector(31, 25, 101), FVector(2, 49, 196), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("les poignées"), S::Cube, FVector(33, 0, 105), FVector(3, 14, 18), Metal, T::Tournevis));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("canape"); D.Name = TEXT("Canapé MOELLEUX-TOI"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 280; D.SpeedFactor = 0.55f; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(35, -90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(35, 90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-35, -90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-35, 90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("le socle"), S::Cube, FVector(0, 0, 23), FVector(90, 200, 30), TissuBleu, T::Mains));
-			D.Parts.Add(P(TEXT("le dossier"), S::Cube, FVector(-37, 0, 65), FVector(16, 200, 55), TissuBleu, T::CleAllen));
-			D.Parts.Add(P(TEXT("l'accoudoir gauche"), S::Cube, FVector(0, -95, 48), FVector(90, 10, 40), TissuBleu, T::CleAllen));
-			D.Parts.Add(P(TEXT("l'accoudoir droit"), S::Cube, FVector(0, 95, 48), FVector(90, 10, 40), TissuBleu, T::CleAllen));
-			D.Parts.Add(P(TEXT("les coussins"), S::Cube, FVector(6, 0, 45), FVector(78, 178, 14), TissuGris, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le pied 1"), S::Cube, FVector(35, -90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le pied 2"), S::Cube, FVector(35, 90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le pied 3"), S::Cube, FVector(-35, -90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le pied 4"), S::Cube, FVector(-35, 90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le socle"), S::Cube, FVector(0, 0, 23), FVector(90, 200, 30), TissuBleu, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le dossier"), S::Cube, FVector(-37, 0, 65), FVector(16, 200, 55), TissuBleu, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("l'accoudoir gauche"), S::Cube, FVector(0, -95, 48), FVector(90, 10, 40), TissuBleu, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("l'accoudoir droit"), S::Cube, FVector(0, 95, 48), FVector(90, 10, 40), TissuBleu, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("les coussins"), S::Cube, FVector(6, 0, 45), FVector(78, 178, 14), TissuGris, T::Mains));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("tablebasse"); D.Name = TEXT("Table basse BASSE BESOIN"); D.CartonSize = ECartonSize::Moyen; D.Price = 70; D.SpeedFactor = 0.85f; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le plateau"), S::Cube, FVector(0, 0, 42), FVector(100, 55, 4), BoisFonce, T::Mains));
-			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(45, 22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(45, -22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-45, 22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-45, -22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
-			D.Parts.Add(P(TEXT("la tablette inférieure"), S::Cube, FVector(0, 0, 12), FVector(88, 42, 2), BoisFonce, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("le plateau"), S::Cube, FVector(0, 0, 42), FVector(100, 55, 4), BoisFonce, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le pied 1"), S::Cube, FVector(45, 22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le pied 2"), S::Cube, FVector(45, -22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le pied 3"), S::Cube, FVector(-45, 22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le pied 4"), S::Cube, FVector(-45, -22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("la tablette inférieure"), S::Cube, FVector(0, 0, 12), FVector(88, 42, 2), BoisFonce, T::Marteau));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("lampadaire"); D.Name = TEXT("Lampadaire LUMI ÈRE"); D.CartonSize = ECartonSize::Petit; D.Price = 50; D.SpeedFactor = 0.95f; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le socle"), S::Cylindre, FVector(0, 0, 2), FVector(32, 32, 4), Noir, T::Mains));
-			D.Parts.Add(P(TEXT("le mât"), S::Cylindre, FVector(0, 0, 84), FVector(3, 3, 160), Metal, T::Tournevis));
-			D.Parts.Add(P(TEXT("l'ampoule"), S::Sphere, FVector(0, 0, 165), FVector(10, 10, 10), SRGB(255, 244, 200), T::Mains));
-			D.Parts.Add(P(TEXT("l'abat-jour"), S::Cone, FVector(0, 0, 172), FVector(40, 40, 28), SRGB(240, 225, 190), T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le socle"), S::Cylindre, FVector(0, 0, 2), FVector(32, 32, 4), Noir, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le mât"), S::Cylindre, FVector(0, 0, 84), FVector(3, 3, 160), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("l'ampoule"), S::Sphere, FVector(0, 0, 165), FVector(10, 10, 10), SRGB(255, 244, 200), T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("l'abat-jour"), S::Cone, FVector(0, 0, 172), FVector(40, 40, 28), SRGB(240, 225, 190), T::Mains));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("fauteuilbureau"); D.Name = TEXT("Fauteuil PIVOTTE"); D.CartonSize = ECartonSize::Moyen; D.Price = 110; D.SpeedFactor = 0.85f; D.bHome = false; D.bOffice = true;
-			D.Parts.Add(P(TEXT("la première branche du piètement"), S::Cube, FVector(0, 0, 5), FVector(60, 6, 4), Noir, T::Mains));
-			D.Parts.Add(P(TEXT("la seconde branche du piètement"), S::Cube, FVector(0, 0, 5), FVector(6, 60, 4), Noir, T::Mains));
-			D.Parts.Add(P(TEXT("le vérin"), S::Cylindre, FVector(0, 0, 25), FVector(6, 6, 40), Metal, T::Marteau));
-			D.Parts.Add(P(TEXT("l'assise"), S::Cube, FVector(0, 0, 48), FVector(50, 50, 8), Noir, T::CleAllen));
-			D.Parts.Add(P(TEXT("le dossier"), S::Cube, FVector(-23, 0, 82), FVector(6, 48, 55), Noir, T::CleAllen));
-			D.Parts.Add(P(TEXT("l'accoudoir gauche"), S::Cube, FVector(0, -27, 64), FVector(35, 4, 4), Metal, T::Tournevis));
-			D.Parts.Add(P(TEXT("l'accoudoir droit"), S::Cube, FVector(0, 27, 64), FVector(35, 4, 4), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("la première branche du piètement"), S::Cube, FVector(0, 0, 5), FVector(60, 6, 4), Noir, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("la seconde branche du piètement"), S::Cube, FVector(0, 0, 5), FVector(6, 60, 4), Noir, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le vérin"), S::Cylindre, FVector(0, 0, 25), FVector(6, 6, 40), Metal, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("l'assise"), S::Cube, FVector(0, 0, 48), FVector(50, 50, 8), Noir, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le dossier"), S::Cube, FVector(-23, 0, 82), FVector(6, 48, 55), Noir, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("l'accoudoir gauche"), S::Cube, FVector(0, -27, 64), FVector(35, 4, 4), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("l'accoudoir droit"), S::Cube, FVector(0, 27, 64), FVector(35, 4, 4), Metal, T::Tournevis));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("reunion"); D.Name = TEXT("Table de réunion MEETING MAXIMUS"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 300; D.SpeedFactor = 0.5f; D.bHome = false; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(105, 45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(105, -45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-105, 45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
-			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-105, -45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
-			D.Parts.Add(P(TEXT("la poutre gauche"), S::Cube, FVector(0, -45, 66), FVector(202, 4, 8), Metal, T::Tournevis));
-			D.Parts.Add(P(TEXT("la poutre droite"), S::Cube, FVector(0, 45, 66), FVector(202, 4, 8), Metal, T::Tournevis));
-			D.Parts.Add(P(TEXT("le grand plateau"), S::Cube, FVector(0, 0, 73), FVector(240, 110, 5), BoisFonce, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le pied 1"), S::Cube, FVector(105, 45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied 2"), S::Cube, FVector(105, -45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied 3"), S::Cube, FVector(-105, 45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied 4"), S::Cube, FVector(-105, -45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("la poutre gauche"), S::Cube, FVector(0, -45, 66), FVector(202, 4, 8), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("la poutre droite"), S::Cube, FVector(0, 45, 66), FVector(202, 4, 8), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le grand plateau"), S::Cube, FVector(0, 0, 73), FVector(240, 110, 5), BoisFonce, T::Mains));
 			List.Add(D);
 		}
 		{
 			FFurnitureDef D; D.Id = TEXT("caisson"); D.Name = TEXT("Caisson CLASS'AIR"); D.CartonSize = ECartonSize::Moyen; D.Price = 90; D.SpeedFactor = 0.85f; D.bHome = false; D.bOffice = true;
-			D.Parts.Add(P(TEXT("le flanc gauche"), S::Cube, FVector(0, -20, 35), FVector(50, 2, 70), Metal, T::Mains));
-			D.Parts.Add(P(TEXT("le flanc droit"), S::Cube, FVector(0, 20, 35), FVector(50, 2, 70), Metal, T::Mains));
-			D.Parts.Add(P(TEXT("le dessus"), S::Cube, FVector(0, 0, 70), FVector(50, 42, 2), Metal, T::Tournevis));
-			D.Parts.Add(P(TEXT("le tiroir du bas"), S::Cube, FVector(1, 0, 13), FVector(48, 38, 22), TissuGris, T::Mains));
-			D.Parts.Add(P(TEXT("le tiroir du milieu"), S::Cube, FVector(1, 0, 36), FVector(48, 38, 20), TissuGris, T::Mains));
-			D.Parts.Add(P(TEXT("le tiroir du haut"), S::Cube, FVector(1, 0, 58), FVector(48, 38, 20), TissuGris, T::Mains));
-			D.Parts.Add(P(TEXT("les poignées"), S::Cube, FVector(26, 0, 36), FVector(2, 12, 46), Noir, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le flanc gauche"), S::Cube, FVector(0, -20, 35), FVector(50, 2, 70), Metal, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le flanc droit"), S::Cube, FVector(0, 20, 35), FVector(50, 2, 70), Metal, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le dessus"), S::Cube, FVector(0, 0, 70), FVector(50, 42, 2), Metal, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le tiroir du bas"), S::Cube, FVector(1, 0, 13), FVector(48, 38, 22), TissuGris, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le tiroir du milieu"), S::Cube, FVector(1, 0, 36), FVector(48, 38, 20), TissuGris, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le tiroir du haut"), S::Cube, FVector(1, 0, 58), FVector(48, 38, 20), TissuGris, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("les poignées"), S::Cube, FVector(26, 0, 36), FVector(2, 12, 46), Noir, T::Tournevis));
 			List.Add(D);
 		}
 
@@ -186,7 +186,7 @@ namespace
 		return List;
 	}
 
-	FClientDef C(const TCHAR* Name, EClientKind Kind, int32 Demands, const TCHAR* Pitch, const TCHAR* Happy, const TCHAR* Angry, const TCHAR* Complaint)
+	FClientDef MakeClientDef(const TCHAR* Name, EClientKind Kind, int32 Demands, const TCHAR* Pitch, const TCHAR* Happy, const TCHAR* Angry, const TCHAR* Complaint)
 	{
 		FClientDef D;
 		D.Name = Name;
@@ -206,129 +206,129 @@ namespace
 		const EClientKind Ent = EClientKind::Entreprise;
 		TArray<FClientDef> L;
 		// ---- Particuliers ----
-		L.Add(C(TEXT("Jean Bon"), Part, 0,
+		L.Add(MakeClientDef(TEXT("Jean Bon"), Part, 0,
 			TEXT("Fan de charcuterie et de meubles en kit."),
 			TEXT("Super boulot ! Vous voulez une tranche de saucisson ?"),
 			TEXT("Bon... c'est pas jambon tout ça."),
 			TEXT("Prenez votre temps, je coupe du saucisson.")));
-		L.Add(C(TEXT("Alex Térieur"), Part, 0,
+		L.Add(MakeClientDef(TEXT("Alex Térieur"), Part, 0,
 			TEXT("Vit surtout dehors, mais veut quand même des meubles."),
 			TEXT("Génial, je vais enfin rentrer chez moi !"),
 			TEXT("Je crois que je vais retourner dehors..."),
 			TEXT("Je vous attends dehors, comme d'habitude.")));
-		L.Add(C(TEXT("Alain Térieur"), Part, Maniaque,
+		L.Add(MakeClientDef(TEXT("Alain Térieur"), Part, Maniaque,
 			TEXT("Le frère d'Alex. Lui, il ne sort jamais et vérifie chaque centimètre."),
 			TEXT("Pile à l'endroit prévu. Je suis ému."),
 			TEXT("Ce meuble est décalé de 3 cm. JE LE VOIS."),
 			TEXT("Attention, chaque meuble a SA place exacte !")));
-		L.Add(C(TEXT("Sophie Stiquée"), Part, Perfectionniste | Maniaque,
+		L.Add(MakeClientDef(TEXT("Sophie Stiquée"), Part, Perfectionniste | Maniaque,
 			TEXT("Très exigeante. Lit la notice avant vous."),
 			TEXT("Hmm. Acceptable. Très acceptable même."),
 			TEXT("Quelle horreur. Je vais écrire à votre direction."),
 			TEXT("J'ai lu la notice trois fois, ne me décevez pas.")));
-		L.Add(C(TEXT("Lara Leuse"), Part, Ponctuel | Soigneux,
+		L.Add(MakeClientDef(TEXT("Lara Leuse"), Part, Ponctuel | Soigneux,
 			TEXT("Râle par principe. Surveille sa montre et ses cartons."),
 			TEXT("Bon. Pour une fois, je n'ai rien à redire."),
 			TEXT("En retard ET les cartons cabossés ! Typique !"),
 			TEXT("Vous êtes où ?! Et faites attention à mes cartons !")));
-		L.Add(C(TEXT("Jean Némar"), Part, Ponctuel,
+		L.Add(MakeClientDef(TEXT("Jean Némar"), Part, Ponctuel,
 			TEXT("Attend depuis trois semaines. Il en a marre."),
 			TEXT("Enfin ! Je n'en ai plus marre !"),
 			TEXT("J'en ai MARRE ! Trop long !"),
 			TEXT("J'en ai marre d'attendre, dépêchez-vous !")));
-		L.Add(C(TEXT("Annie Versaire"), Part, 0,
+		L.Add(MakeClientDef(TEXT("Annie Versaire"), Part, 0,
 			TEXT("Les meubles sont un cadeau surprise. Chut !"),
 			TEXT("Merci ! La fête sera parfaite !"),
 			TEXT("Bon... ça ira pour la fête, j'imagine."),
 			TEXT("Vite, les invités arrivent ce soir !")));
-		L.Add(C(TEXT("Gérard Menvussa"), Part, Soigneux,
+		L.Add(MakeClientDef(TEXT("Gérard Menvussa"), Part, Soigneux,
 			TEXT("Collectionneur de porcelaine. Tout doit arriver intact."),
 			TEXT("Intact ! Vous êtes des artistes."),
 			TEXT("Vous avez joué au foot avec mes cartons ?"),
 			TEXT("Doucement avec les cartons, hein !")));
-		L.Add(C(TEXT("Sarah Croche"), Part, Propre,
+		L.Add(MakeClientDef(TEXT("Sarah Croche"), Part, Propre,
 			TEXT("S'accroche à la propreté. Pas un bout de carton ne doit traîner."),
 			TEXT("Impeccable, même pas une agrafe par terre !"),
 			TEXT("Et qui va ramasser tous ces cartons ? Moi ?"),
 			TEXT("N'oubliez pas de reprendre les emballages !")));
-		L.Add(C(TEXT("Paul Ochon"), Part, Propre,
+		L.Add(MakeClientDef(TEXT("Paul Ochon"), Part, Propre,
 			TEXT("Maniaque du rangement et du compost."),
 			TEXT("Propre et net, j'adore."),
 			TEXT("Des cartons partout, quelle pollution !"),
 			TEXT("Les emballages vont au recyclage, merci.")));
-		L.Add(C(TEXT("Thérèse Ponsable"), Part, Ponctuel | Propre,
+		L.Add(MakeClientDef(TEXT("Thérèse Ponsable"), Part, Ponctuel | Propre,
 			TEXT("Très responsable. Attend la même chose de vous."),
 			TEXT("Travail responsable, je valide."),
 			TEXT("Irresponsable ! En retard et sale !"),
 			TEXT("Je note l'heure d'arrivée, vous savez.")));
-		L.Add(C(TEXT("Agathe Zeblouse"), Part, Perfectionniste,
+		L.Add(MakeClientDef(TEXT("Agathe Zeblouse"), Part, Perfectionniste,
 			TEXT("Ne supporte pas qu'on visse un boulon au tournevis."),
 			TEXT("Montage parfait, pas un seul faux pas."),
 			TEXT("J'ai vu quelqu'un utiliser un marteau sur une vis !"),
 			TEXT("Je vous regarde monter, utilisez les bons outils.")));
-		L.Add(C(TEXT("Jacques Célère"), Part, Ponctuel,
+		L.Add(MakeClientDef(TEXT("Jacques Célère"), Part, Ponctuel,
 			TEXT("Toujours pressé. Accélère, accélère !"),
 			TEXT("Rapide ! J'adore la vitesse !"),
 			TEXT("Trop lent ! Il fallait accélérer !"),
 			TEXT("Accélérez, accélérez !")));
-		L.Add(C(TEXT("Sam Suffit"), Part, Soigneux | Perfectionniste | Maniaque,
+		L.Add(MakeClientDef(TEXT("Sam Suffit"), Part, Soigneux | Perfectionniste | Maniaque,
 			TEXT("Dit « ça me suffit », mais rien ne lui suffit jamais."),
 			TEXT("Bon, ça me suffit. Vraiment. C'est rare."),
 			TEXT("Non, ça ne me suffit pas du tout."),
 			TEXT("Ce qui me suffirait ? La perfection.")));
-		L.Add(C(TEXT("Guy Tare"), Part, 0,
+		L.Add(MakeClientDef(TEXT("Guy Tare"), Part, 0,
 			TEXT("Musicien. Veut juste un endroit pour poser sa guitare."),
 			TEXT("Ça mérite une chanson !"),
 			TEXT("Ça sonne faux tout ça..."),
 			TEXT("Je vous joue un petit air pendant que vous montez ?")));
-		L.Add(C(TEXT("Djamal Partout"), Part, Soigneux,
+		L.Add(MakeClientDef(TEXT("Djamal Partout"), Part, Soigneux,
 			TEXT("A mal au dos, ne peut rien porter. Comptez sur vous."),
 			TEXT("Merci, mon dos vous remercie aussi."),
 			TEXT("Rien que de voir ces cartons cabossés, j'ai mal."),
 			TEXT("Aïe, rien que de vous voir porter ça j'ai mal.")));
 
 		// ---- Entreprises ----
-		L.Add(C(TEXT("Assis-Stance & Cie"), Ent, 0,
+		L.Add(MakeClientDef(TEXT("Assis-Stance & Cie"), Ent, 0,
 			TEXT("Centre d'appels. Il leur faut de quoi s'asseoir."),
 			TEXT("Merci, nos conseillers sont enfin assis !"),
 			TEXT("Nous allons devoir rappeler le service client."),
 			TEXT("Ne quittez pas, votre installation est importante pour nous.")));
-		L.Add(C(TEXT("Start-Upé SAS"), Ent, Ponctuel,
+		L.Add(MakeClientDef(TEXT("Start-Upé SAS"), Ent, Ponctuel,
 			TEXT("Start-up stupéfaite par sa propre croissance. Lève des fonds demain."),
 			TEXT("Disruptif ! On vous met dans le pitch deck."),
 			TEXT("Pas assez agile. On pivote vers un autre livreur."),
 			TEXT("Les investisseurs arrivent, il faut que ce soit prêt !")));
-		L.Add(C(TEXT("Open Space Odyssée"), Ent, Maniaque,
+		L.Add(MakeClientDef(TEXT("Open Space Odyssée"), Ent, Maniaque,
 			TEXT("Agence de design. Chaque bureau est aligné au laser."),
 			TEXT("Alignement parfait. 2001 étoiles."),
 			TEXT("Ce bureau casse toute la symétrie de l'open space."),
 			TEXT("Notre architecte a tout planifié au millimètre.")));
-		L.Add(C(TEXT("Cabinet Dent-Cœur"), Ent, Propre,
+		L.Add(MakeClientDef(TEXT("Cabinet Dent-Cœur"), Ent, Propre,
 			TEXT("Dentistes. Hygiène irréprochable exigée."),
 			TEXT("Propre comme un sourire tout neuf !"),
 			TEXT("Ça me donne mal aux dents tout ce désordre."),
 			TEXT("Pas de poussière dans le cabinet, s'il vous plaît.")));
-		L.Add(C(TEXT("Avocats Vocaux & Associés"), Ent, Perfectionniste | Ponctuel,
+		L.Add(MakeClientDef(TEXT("Avocats Vocaux & Associés"), Ent, Perfectionniste | Ponctuel,
 			TEXT("Cabinet d'avocats bavards. Tout retard sera plaidé."),
 			TEXT("Rien à plaider, affaire classée !"),
 			TEXT("Objection ! Travail bâclé et en retard !"),
 			TEXT("Nous facturons à la minute, vous aussi ?")));
-		L.Add(C(TEXT("Compta Bilité SARL"), Ent, Perfectionniste,
+		L.Add(MakeClientDef(TEXT("Compta Bilité SARL"), Ent, Perfectionniste,
 			TEXT("Expert-comptables. Comptent chaque vis."),
 			TEXT("Le bilan est positif !"),
 			TEXT("Vos erreurs passent en pertes et profits."),
 			TEXT("Nous comptons chaque erreur, vous savez.")));
-		L.Add(C(TEXT("Agence Immo Bile"), Ent, Maniaque | Propre,
+		L.Add(MakeClientDef(TEXT("Agence Immo Bile"), Ent, Maniaque | Propre,
 			TEXT("Agence immobilière qui fait visiter ses bureaux cet après-midi."),
 			TEXT("Prêt pour les visites, merci !"),
 			TEXT("Ça me fait une bile pas possible !"),
 			TEXT("Les visiteurs arrivent bientôt, tout doit être nickel.")));
-		L.Add(C(TEXT("La Boîte à Meeting"), Ent, 0,
+		L.Add(MakeClientDef(TEXT("La Boîte à Meeting"), Ent, 0,
 			TEXT("Organise des réunions pour décider des prochaines réunions."),
 			TEXT("Parfait, on fera une réunion pour vous féliciter."),
 			TEXT("On va organiser une réunion de crise..."),
 			TEXT("On est en réunion, faites comme chez vous.")));
-		L.Add(C(TEXT("Perfection & Fils"), Ent, Ponctuel | Soigneux | Perfectionniste | Maniaque | Propre,
+		L.Add(MakeClientDef(TEXT("Perfection & Fils"), Ent, Ponctuel | Soigneux | Perfectionniste | Maniaque | Propre,
 			TEXT("Le client le plus redouté de la ville. Tout doit être parfait."),
 			TEXT("Mon père serait fier de vous. Et il est difficile."),
 			TEXT("Mon père n'aurait jamais toléré ça."),

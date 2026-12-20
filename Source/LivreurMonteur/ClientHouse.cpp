@@ -9,6 +9,7 @@
 #include "Components/PointLightComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
+#include "Engine/World.h"
 
 AClientHouse::AClientHouse()
 {

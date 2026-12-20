@@ -94,7 +94,7 @@ void ALivreurGameMode::RestartPlayer(AController* NewPlayer)
 void ALivreurGameMode::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
-	if (GetNetMode() != NM_Standalone && NumPlayers > 1)
+	if (GetNetMode() != NM_Standalone && GetNumPlayers() > 1)
 	{
 		NotifyAll(TEXT("Un nouveau collègue rejoint l'équipe !"), ColGood);
 	}
@@ -139,7 +139,7 @@ void ALivreurGameMode::AddMoney(int32 Amount, const FString& Reason)
 	if (ALivreurGameState* GS = GetLivreurGameState())
 	{
 		GS->Money += Amount;
-		NotifyAll(FString::Printf(TEXT("%s : %+d €"), *Reason, Amount), ColGood);
+		NotifyAll(FString::Printf(TEXT("%s : %s%d €"), *Reason, Amount >= 0 ? TEXT("+") : TEXT(""), Amount), ColGood);
 		SaveCareer();
 	}
 }
@@ -682,7 +682,7 @@ void ALivreurGameMode::TalkToClient(AClientHouse* House, ALivreurCharacter* By)
 		if (!M->IsFilled())
 		{
 			const FFurnitureDef* Def = LivreurData::FindFurniture(M->GetFurnitureId());
-			Missing.Add(Def ? Def->Name : TEXT("?"));
+			Missing.Add(Def ? Def->Name : FString(TEXT("?")));
 		}
 	}
 	if (Missing.Num() > 0)
@@ -800,7 +800,7 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 
 	FLivreurSummary Summary;
 	Summary.Serial = GS->LastSummary.Serial + 1;
-	Summary.ClientName = Client ? Client->Name : TEXT("?");
+	Summary.ClientName = Client ? Client->Name : FString(TEXT("?"));
 	Summary.Stars = Stars;
 	Summary.Pay = Pay;
 	Summary.Tip = Tip;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "LivreurTypes.h"
 #include "LivreurWorldBuilder.generated.h"
 
 class UDirectionalLightComponent;

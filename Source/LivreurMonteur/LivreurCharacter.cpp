@@ -812,7 +812,7 @@ void ALivreurCharacter::ApplySeatState()
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	if (Seat.Truck)
 	{
-		if (AppliedTruck.Get() == Seat.Truck)
+		if (AppliedTruck.Get() == Seat.Truck.Get())
 		{
 			return;
 		}
@@ -823,7 +823,7 @@ void ALivreurCharacter::ApplySeatState()
 		AttachToComponent(Seat.Truck->GetRootComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		SetActorRelativeLocation(Seat.Truck->GetSeatLocation(Seat.Seat));
 		SetActorRelativeRotation(FRotator::ZeroRotator);
-		AppliedTruck = Seat.Truck;
+		AppliedTruck = Seat.Truck.Get();
 		if (Controller && IsLocallyControlled())
 		{
 			Controller->SetControlRotation(FRotator(0.f, Seat.Truck->GetActorRotation().Yaw, 0.f));

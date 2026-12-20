@@ -24,6 +24,25 @@ Jouable **en solo** ou **en multijoueur coopératif (2 à 4 joueurs)** : c'est u
 Aucun asset binaire n'est nécessaire : la géométrie utilise les formes de base du moteur
 (`/Engine/BasicShapes`) colorées dynamiquement, et l'interface est faite en Slate.
 
+### En cas d'erreur « LivreurMonteur could not be compiled »
+
+Ce message de l'éditeur ne donne pas la cause. Pour voir la vraie erreur :
+
+1. Vérifiez les prérequis : **Visual Studio 2022** (17.8 ou plus récent) avec la charge de travail
+   **« Développement de jeux en C++ »**, les composants **MSVC v143**, un **Windows 10/11 SDK** et le
+   **.NET Framework 4.8 / .NET 8** (installés par cette charge de travail).
+2. Clic droit sur `LivreurMonteur.uproject` → **Generate Visual Studio project files**
+   (si l'option manque : *Switch Unreal Engine version…* → choisir 5.5).
+3. Ouvrez `LivreurMonteur.sln`, choisissez **Development Editor / Win64**, faites **Générer**.
+   Les erreurs apparaissent dans la fenêtre **Sortie** / **Liste d'erreurs**.
+4. Ou en ligne de commande (adapter le chemin du moteur) :
+
+```bat
+"C:\Program Files\Epic Games\UE_5.5\Engine\Build\BatchFiles\Build.bat" LivreurMonteurEditor Win64 Development -Project="%CD%\LivreurMonteur.uproject" -WaitMutex
+```
+
+Le journal complet se trouve aussi dans `%LOCALAPPDATA%\UnrealBuildTool\Log.txt`.
+
 **Packager le jeu** : *Platforms → Windows → Package Project*. `DefaultGame.ini` force déjà la cuisson
 de `/Engine/BasicShapes` et de la carte `Entry`.
 

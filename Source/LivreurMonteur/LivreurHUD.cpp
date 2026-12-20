@@ -14,13 +14,14 @@
 #include "Engine/Font.h"
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
 
 namespace
 {
-	const FLinearColor Orange(1.f, 0.55f, 0.08f);
-	const FLinearColor Soft(0.85f, 0.88f, 0.95f);
-	const FLinearColor Good(0.4f, 1.f, 0.5f);
-	const FLinearColor Bad(1.f, 0.35f, 0.3f);
+	const FLinearColor HudOrange(1.f, 0.55f, 0.08f);
+	const FLinearColor HudSoft(0.85f, 0.88f, 0.95f);
+	const FLinearColor HudGood(0.4f, 1.f, 0.5f);
+	const FLinearColor HudBad(1.f, 0.35f, 0.3f);
 }
 
 void ALivreurHUD::BeginPlay()
@@ -112,14 +113,14 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 	{
 		const bool bFocus = !Char->GetInteractPrompt().IsEmpty() || !Char->GetUsePrompt().IsEmpty();
 		const float R = (bFocus ? 5.f : 3.f) * UI;
-		DrawRect(bFocus ? Orange : FLinearColor(1.f, 1.f, 1.f, 0.8f), CX - R, CY - R, R * 2.f, R * 2.f);
+		DrawRect(bFocus ? HudOrange : FLinearColor(1.f, 1.f, 1.f, 0.8f), CX - R, CY - R, R * 2.f, R * 2.f);
 	}
 
 	UFont* Medium = GEngine->GetMediumFont();
 	float Y = CY + 60.f * UI;
 	if (!Char->GetInfoPrompt().IsEmpty())
 	{
-		Text(Char->GetInfoPrompt().ToString(), CX, Y, Soft, Medium, 1.f, true);
+		Text(Char->GetInfoPrompt().ToString(), CX, Y, HudSoft, Medium, 1.f, true);
 		Y += 30.f * UI;
 	}
 	if (!Char->GetInteractPrompt().IsEmpty())
@@ -129,7 +130,7 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 	}
 	if (!Char->GetUsePrompt().IsEmpty())
 	{
-		Text(Char->GetUsePrompt().ToString(), CX, Y, Orange, Medium, 1.1f, true);
+		Text(Char->GetUsePrompt().ToString(), CX, Y, HudOrange, Medium, 1.1f, true);
 		Y += 34.f * UI;
 	}
 	const float Progress = Char->GetHoldProgress();
@@ -137,7 +138,7 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 	{
 		const float W = 320.f * UI, H = 14.f * UI;
 		Panel(CX - W * 0.5f, Y, W, H, FLinearColor(0.f, 0.f, 0.f, 0.6f));
-		DrawRect(Orange, CX - W * 0.5f + 2.f, Y + 2.f, (W - 4.f) * Progress, H - 4.f);
+		DrawRect(HudOrange, CX - W * 0.5f + 2.f, Y + 2.f, (W - 4.f) * Progress, H - 4.f);
 	}
 }
 
@@ -171,9 +172,9 @@ void ALivreurHUD::DrawStatus(ALivreurGameState* GS)
 	UFont* Medium = GEngine->GetMediumFont();
 	const float X = 24.f * UI, Y = 20.f * UI;
 	Panel(X - 10.f * UI, Y - 8.f * UI, 330.f * UI, 108.f * UI);
-	Text(TEXT("MEUBL'EXPRESS"), X, Y, Orange, Large, 0.9f);
+	Text(TEXT("MEUBL'EXPRESS"), X, Y, HudOrange, Large, 0.9f);
 	Text(FString::Printf(TEXT("Caisse : %s"), *LivreurStatics::FormatMoney(GS->Money)), X, Y + 36.f * UI, FLinearColor::White, Medium, 1.f);
-	Text(FString::Printf(TEXT("Réputation : %.1f / 5    Jour %d"), GS->Reputation, GS->Day), X, Y + 62.f * UI, Soft, Medium, 1.f);
+	Text(FString::Printf(TEXT("Réputation : %.1f / 5    Jour %d"), GS->Reputation, GS->Day), X, Y + 62.f * UI, HudSoft, Medium, 1.f);
 }
 
 void ALivreurHUD::DrawContract(ALivreurGameState* GS)
@@ -192,7 +193,7 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 	{
 		Panel(X, Y, W, 64.f * UI);
 		Text(TEXT("Aucune commande en cours"), X + 14.f * UI, Y + 8.f * UI, FLinearColor::White, Medium, 1.f);
-		Text(TEXT("Choisissez une commande sur le tableau du dépôt."), X + 14.f * UI, Y + 36.f * UI, Soft, Small, 1.f);
+		Text(TEXT("Choisissez une commande sur le tableau du dépôt."), X + 14.f * UI, Y + 36.f * UI, HudSoft, Small, 1.f);
 		return;
 	}
 
@@ -208,7 +209,7 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 		const FFurnitureDef* Def = LivreurData::FindFurniture(C.Items[Item]);
 		if (!Def) { continue; }
 		FString Status;
-		FLinearColor Col = Soft;
+		FLinearColor Col = HudSoft;
 		AFurnitureActor* Furniture = nullptr;
 		for (TActorIterator<AFurnitureActor> It(GetWorld()); It; ++It)
 		{
@@ -216,8 +217,8 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 		}
 		if (Furniture)
 		{
-			if (Furniture->GetItemState() == EItemState::Place) { Status = TEXT("installé  [OK]"); Col = Good; }
-			else if (Furniture->IsAssembled()) { Status = TEXT("monté — à installer"); Col = Orange; }
+			if (Furniture->GetItemState() == EItemState::Place) { Status = TEXT("installé  [OK]"); Col = HudGood; }
+			else if (Furniture->IsAssembled()) { Status = TEXT("monté — à installer"); Col = HudOrange; }
 			else if (Furniture->GetCartonsUnpacked() < Furniture->GetCartonsNeeded())
 			{
 				Status = FString::Printf(TEXT("cartons ouverts %d/%d"), Furniture->GetCartonsUnpacked(), Furniture->GetCartonsNeeded());
@@ -246,19 +247,19 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 	Panel(X, Y, W, H);
 	float TY = Y + 8.f * UI;
 	const float TX = X + 14.f * UI;
-	Text(FString::Printf(TEXT("COMMANDE : %s"), Client ? *Client->Name : TEXT("?")), TX, TY, Orange, Medium, 1.05f);
+	Text(FString::Printf(TEXT("COMMANDE : %s"), Client ? *Client->Name : TEXT("?")), TX, TY, HudOrange, Medium, 1.05f);
 	TY += 28.f * UI;
 	Text(FString::Printf(TEXT("%s — %s"), Client && Client->Kind == EClientKind::Entreprise ? TEXT("Entreprise") : TEXT("Particulier"),
-		HouseDefs.IsValidIndex(C.HouseIndex) ? *HouseDefs[C.HouseIndex].Address : TEXT("")), TX, TY, Soft, Small, 1.f);
+		HouseDefs.IsValidIndex(C.HouseIndex) ? *HouseDefs[C.HouseIndex].Address : TEXT("")), TX, TY, HudSoft, Small, 1.f);
 	TY += LineH;
-	Text(FString::Printf(TEXT("Exigences : %s"), *LivreurData::DescribeDemands(C.Demands)), TX, TY, C.Demands ? FLinearColor(1.f, 0.75f, 0.4f) : Soft, Small, 1.f);
+	Text(FString::Printf(TEXT("Exigences : %s"), *LivreurData::DescribeDemands(C.Demands)), TX, TY, C.Demands ? FLinearColor(1.f, 0.75f, 0.4f) : HudSoft, Small, 1.f);
 	TY += LineH;
 	const float Elapsed = GS->GetActiveElapsed();
 	const bool bLate = Elapsed > C.TimeLimit;
 	Text(FString::Printf(TEXT("Temps : %s / %s%s"), *LivreurStatics::FormatTime(Elapsed), *LivreurStatics::FormatTime(C.TimeLimit), bLate ? TEXT("  EN RETARD !") : TEXT("")),
-		TX, TY, bLate ? Bad : (Elapsed > C.TimeLimit * 0.75f ? Orange : FLinearColor::White), Small, 1.f);
+		TX, TY, bLate ? HudBad : (Elapsed > C.TimeLimit * 0.75f ? HudOrange : FLinearColor::White), Small, 1.f);
 	TY += LineH;
-	Text(FString::Printf(TEXT("Paiement prévu : %s"), *LivreurStatics::FormatMoney(C.Reward)), TX, TY, Soft, Small, 1.f);
+	Text(FString::Printf(TEXT("Paiement prévu : %s"), *LivreurStatics::FormatMoney(C.Reward)), TX, TY, HudSoft, Small, 1.f);
 	TY += LineH + 4.f * UI;
 	for (int32 i = 0; i < ItemLines.Num(); ++i)
 	{
@@ -326,7 +327,7 @@ void ALivreurHUD::DrawCompass(ALivreurGameState* GS, ALivreurCharacter* Char)
 		}
 	}
 	const float MX = X + W * 0.5f + FMath::Clamp(Delta / 90.f, -1.f, 1.f) * W * 0.5f;
-	DrawRect(Orange, MX - 6.f * UI, Y, 12.f * UI, H);
+	DrawRect(HudOrange, MX - 6.f * UI, Y, 12.f * UI, H);
 	DrawRect(FLinearColor::White, X + W * 0.5f - 1.f, Y + H - 6.f * UI, 2.f, 6.f * UI);
 	const FString Arrow = FMath::Abs(Delta) > 90.f ? (Delta > 0.f ? TEXT("  >>") : TEXT("<<  ")) : TEXT("");
 	Text(FString::Printf(TEXT("%s%s — %d m%s"), Delta < -90.f ? *Arrow : TEXT(""), *Label, FMath::RoundToInt(Dist), Delta > 90.f ? *Arrow : TEXT("")),
@@ -381,9 +382,9 @@ void ALivreurHUD::DrawSummary(ALivreurGameState* GS)
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = Canvas->ClipY * 0.2f;
 	Panel(X, Y, W, H, FLinearColor(0.02f, 0.02f, 0.05f, 0.85f));
-	DrawRect(Orange, X, Y, W, 4.f * UI);
+	DrawRect(HudOrange, X, Y, W, 4.f * UI);
 	float TY = Y + 14.f * UI;
-	Text(FString::Printf(TEXT("BON DE LIVRAISON SIGNÉ — %s"), *S.ClientName), X + W * 0.5f, TY, Orange, Large, 0.8f, true);
+	Text(FString::Printf(TEXT("BON DE LIVRAISON SIGNÉ — %s"), *S.ClientName), X + W * 0.5f, TY, HudOrange, Large, 0.8f, true);
 	TY += 40.f * UI;
 
 	FString StarsStr;
@@ -391,11 +392,11 @@ void ALivreurHUD::DrawSummary(ALivreurGameState* GS)
 	{
 		StarsStr += (S.Stars >= i + 0.75f) ? TEXT("[*]") : (S.Stars >= i + 0.25f ? TEXT("[+]") : TEXT("[ ]"));
 	}
-	Text(FString::Printf(TEXT("%s   %.1f / 5"), *StarsStr, S.Stars), X + W * 0.5f, TY, S.Stars >= 3.5f ? Good : (S.Stars >= 2.f ? Orange : Bad), Large, 0.8f, true);
+	Text(FString::Printf(TEXT("%s   %.1f / 5"), *StarsStr, S.Stars), X + W * 0.5f, TY, S.Stars >= 3.5f ? HudGood : (S.Stars >= 2.f ? HudOrange : HudBad), Large, 0.8f, true);
 	TY += 42.f * UI;
 	for (const FString& L : S.Lines)
 	{
-		Text(L, X + 30.f * UI, TY, Soft, Medium, 0.9f);
+		Text(L, X + 30.f * UI, TY, HudSoft, Medium, 0.9f);
 		TY += 26.f * UI;
 	}
 	TY += 8.f * UI;
@@ -419,8 +420,8 @@ void ALivreurHUD::DrawDriving(ALivreurCharacter* Char)
 	const float Y = Canvas->ClipY - 140.f * UI;
 	Panel(X, Y, 240.f * UI, 110.f * UI);
 	Text(FString::Printf(TEXT("%d km/h"), FMath::RoundToInt(Truck->GetSpeedKmh())), X + 120.f * UI, Y + 10.f * UI, FLinearColor::White, Large, 1.2f, true);
-	Text(FString::Printf(TEXT("Chargement : %d/%d"), Truck->CountCargo(), ADeliveryTruck::NumSlots), X + 120.f * UI, Y + 64.f * UI, Soft, Small, 1.f, true);
-	Text(Char->IsDriving() ? TEXT("Conducteur") : TEXT("Passager"), X + 120.f * UI, Y + 84.f * UI, Orange, Small, 1.f, true);
+	Text(FString::Printf(TEXT("Chargement : %d/%d"), Truck->CountCargo(), ADeliveryTruck::NumSlots), X + 120.f * UI, Y + 64.f * UI, HudSoft, Small, 1.f, true);
+	Text(Char->IsDriving() ? TEXT("Conducteur") : TEXT("Passager"), X + 120.f * UI, Y + 84.f * UI, HudOrange, Small, 1.f, true);
 }
 
 void ALivreurHUD::DrawHelp()
@@ -446,6 +447,6 @@ void ALivreurHUD::DrawHelp()
 	Panel(X - 10.f * UI, Y - 8.f * UI, 520.f * UI, (N * 21.f + 14.f) * UI);
 	for (int32 i = 0; i < N; ++i)
 	{
-		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? Orange : (i >= 8 ? FLinearColor(1.f, 0.85f, 0.5f) : Soft), Small, 1.f);
+		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? HudOrange : (i >= 8 ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
 	}
 }

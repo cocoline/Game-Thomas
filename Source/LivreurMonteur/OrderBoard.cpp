@@ -6,6 +6,7 @@
 #include "LivreurStatics.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Engine/World.h"
 
 AOrderBoard::AOrderBoard()
 {
@@ -118,7 +119,7 @@ int32 AOrderBoard::GetPanelIndex(const UPrimitiveComponent* Comp) const
 {
 	for (int32 i = 0; i < Panels.Num(); ++i)
 	{
-		if (Panels[i] == Comp)
+		if (Panels[i].Get() == Comp)
 		{
 			return i;
 		}
@@ -133,7 +134,7 @@ FText AOrderBoard::GetInteractText(const ALivreurCharacter* By, const UPrimitive
 	{
 		return FText::GetEmpty();
 	}
-	if (Comp == AbandonButton && GS->Active.IsValid())
+	if (Comp == AbandonButton.Get() && GS->Active.IsValid())
 	{
 		return FText::FromString(TEXT("E : Abandonner la commande en cours (réputation -0.3)"));
 	}
@@ -167,7 +168,7 @@ void AOrderBoard::Interact(ALivreurCharacter* By, UPrimitiveComponent* Comp)
 	{
 		return;
 	}
-	if (Comp == AbandonButton)
+	if (Comp == AbandonButton.Get())
 	{
 		GM->AbandonContract(By ? By->GetDisplayName() : FString());
 		return;

@@ -11,14 +11,14 @@
 
 namespace
 {
-	const float MainRoadY = 0.f;
-	const float MainRoadX0 = -4000.f;
-	const float MainRoadX1 = 21000.f;
-	const float CrossRoadX = 11500.f;
-	const float CrossRoadY0 = -9500.f;
-	const float CrossRoadY1 = 9500.f;
-	const float RoadWidth = 1200.f;
-	const float WorldHalf = 25000.f;
+	const float WbMainRoadY = 0.f;
+	const float WbMainRoadX0 = -4000.f;
+	const float WbMainRoadX1 = 21000.f;
+	const float WbCrossRoadX = 11500.f;
+	const float WbCrossRoadY0 = -9500.f;
+	const float WbCrossRoadY1 = 9500.f;
+	const float WbRoadWidth = 1200.f;
+	const float WbWorldHalf = 25000.f;
 }
 
 ALivreurWorldBuilder::ALivreurWorldBuilder()
@@ -35,7 +35,7 @@ ALivreurWorldBuilder::ALivreurWorldBuilder()
 	Sun->SetupAttachment(SceneRoot);
 	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->SetRelativeRotation(FRotator(-42.f, 35.f, 0.f));
-	Sun->Intensity = 9.f;
+	Sun->SetIntensity(9.f);
 	Sun->bAtmosphereSunLight = true;
 	Sun->SetCastShadows(true);
 
@@ -85,7 +85,7 @@ UInstancedStaticMeshComponent* ALivreurWorldBuilder::MakeInstanced(EShape Shape,
 void ALivreurWorldBuilder::BuildGround()
 {
 	using namespace LivreurStatics;
-	AddShape(this, SceneRoot, EShape::Cube, FVector(0, 0, -50.f), FVector(WorldHalf * 2.f, WorldHalf * 2.f, 100.f), LivreurData::SRGB(96, 140, 70));
+	AddShape(this, SceneRoot, EShape::Cube, FVector(0, 0, -50.f), FVector(WbWorldHalf * 2.f, WbWorldHalf * 2.f, 100.f), LivreurData::SRGB(96, 140, 70));
 	// Murs invisibles en bordure de carte (pour ne pas tomber dans le vide)
 	const float H = 800.f;
 	for (int32 i = 0; i < 4; ++i)
@@ -93,8 +93,8 @@ void ALivreurWorldBuilder::BuildGround()
 		const bool bX = i < 2;
 		const float Sign = (i % 2 == 0) ? 1.f : -1.f;
 		UStaticMeshComponent* Wall = AddShape(this, SceneRoot, EShape::Cube,
-			bX ? FVector(Sign * WorldHalf, 0, H * 0.5f) : FVector(0, Sign * WorldHalf, H * 0.5f),
-			bX ? FVector(100, WorldHalf * 2.f, H) : FVector(WorldHalf * 2.f, 100, H), FLinearColor::Gray);
+			bX ? FVector(Sign * WbWorldHalf, 0, H * 0.5f) : FVector(0, Sign * WbWorldHalf, H * 0.5f),
+			bX ? FVector(100, WbWorldHalf * 2.f, H) : FVector(WbWorldHalf * 2.f, 100, H), FLinearColor::Gray);
 		Wall->SetVisibility(false);
 	}
 	// Collines lointaines décoratives
@@ -102,7 +102,7 @@ void ALivreurWorldBuilder::BuildGround()
 	for (int32 i = 0; i < 18; ++i)
 	{
 		const float Angle = i * (2.f * PI / 18.f);
-		const float R = WorldHalf - 1500.f;
+		const float R = WbWorldHalf - 1500.f;
 		const FVector P(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, -400.f);
 		const float S = Rand.FRandRange(3000.f, 6000.f);
 		AddShape(this, SceneRoot, EShape::Sphere, P, FVector(S, S, Rand.FRandRange(1500.f, 3000.f)), LivreurData::SRGB(80, 125, 60), false);
@@ -117,29 +117,29 @@ void ALivreurWorldBuilder::BuildRoads()
 	const float SW = 250.f;
 
 	// Route principale (axe X) et route transversale (axe Y)
-	AddShape(this, SceneRoot, EShape::Cube, FVector((MainRoadX0 + MainRoadX1) * 0.5f, MainRoadY, 1.f), FVector(MainRoadX1 - MainRoadX0, RoadWidth, 2.f), Asphalt);
-	AddShape(this, SceneRoot, EShape::Cube, FVector(CrossRoadX, (CrossRoadY0 + CrossRoadY1) * 0.5f, 1.2f), FVector(RoadWidth, CrossRoadY1 - CrossRoadY0, 2.f), Asphalt);
+	AddShape(this, SceneRoot, EShape::Cube, FVector((WbMainRoadX0 + WbMainRoadX1) * 0.5f, WbMainRoadY, 1.f), FVector(WbMainRoadX1 - WbMainRoadX0, WbRoadWidth, 2.f), Asphalt);
+	AddShape(this, SceneRoot, EShape::Cube, FVector(WbCrossRoadX, (WbCrossRoadY0 + WbCrossRoadY1) * 0.5f, 1.2f), FVector(WbRoadWidth, WbCrossRoadY1 - WbCrossRoadY0, 2.f), Asphalt);
 
 	// Trottoirs (très bas pour que le camion puisse monter sur les allées)
 	for (float Sign : { -1.f, 1.f })
 	{
-		AddShape(this, SceneRoot, EShape::Cube, FVector((MainRoadX0 + MainRoadX1) * 0.5f, Sign * (RoadWidth * 0.5f + SW * 0.5f), 2.f),
-			FVector(MainRoadX1 - MainRoadX0, SW, 4.f), Sidewalk);
-		AddShape(this, SceneRoot, EShape::Cube, FVector(CrossRoadX + Sign * (RoadWidth * 0.5f + SW * 0.5f), (CrossRoadY0 + CrossRoadY1) * 0.5f, 2.f),
-			FVector(SW, CrossRoadY1 - CrossRoadY0, 4.f), Sidewalk);
+		AddShape(this, SceneRoot, EShape::Cube, FVector((WbMainRoadX0 + WbMainRoadX1) * 0.5f, Sign * (WbRoadWidth * 0.5f + SW * 0.5f), 2.f),
+			FVector(WbMainRoadX1 - WbMainRoadX0, SW, 4.f), Sidewalk);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(WbCrossRoadX + Sign * (WbRoadWidth * 0.5f + SW * 0.5f), (WbCrossRoadY0 + WbCrossRoadY1) * 0.5f, 2.f),
+			FVector(SW, WbCrossRoadY1 - WbCrossRoadY0, 4.f), Sidewalk);
 	}
 
 	// Marquages au sol
 	UInstancedStaticMeshComponent* Dashes = MakeInstanced(EShape::Cube, FLinearColor(0.9f, 0.9f, 0.85f), false);
-	for (float X = MainRoadX0 + 200.f; X < MainRoadX1; X += 600.f)
+	for (float X = WbMainRoadX0 + 200.f; X < WbMainRoadX1; X += 600.f)
 	{
-		if (FMath::Abs(X - CrossRoadX) < RoadWidth * 0.6f) { continue; }
-		Dashes->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X, MainRoadY, 2.6f), FVector(3.f, 0.15f, 0.01f)));
+		if (FMath::Abs(X - WbCrossRoadX) < WbRoadWidth * 0.6f) { continue; }
+		Dashes->AddInstance(FTransform(FRotator::ZeroRotator, FVector(X, WbMainRoadY, 2.6f), FVector(3.f, 0.15f, 0.01f)));
 	}
-	for (float Y = CrossRoadY0 + 200.f; Y < CrossRoadY1; Y += 600.f)
+	for (float Y = WbCrossRoadY0 + 200.f; Y < WbCrossRoadY1; Y += 600.f)
 	{
-		if (FMath::Abs(Y - MainRoadY) < RoadWidth * 0.6f) { continue; }
-		Dashes->AddInstance(FTransform(FRotator::ZeroRotator, FVector(CrossRoadX, Y, 2.8f), FVector(0.15f, 3.f, 0.01f)));
+		if (FMath::Abs(Y - WbMainRoadY) < WbRoadWidth * 0.6f) { continue; }
+		Dashes->AddInstance(FTransform(FRotator::ZeroRotator, FVector(WbCrossRoadX, Y, 2.8f), FVector(0.15f, 3.f, 0.01f)));
 	}
 	// Passage piéton devant le dépôt
 	for (int32 i = 0; i < 7; ++i)
@@ -150,8 +150,8 @@ void ALivreurWorldBuilder::BuildRoads()
 
 bool ALivreurWorldBuilder::IsFreeSpot(const FVector2D& P, float Margin) const
 {
-	if (FMath::Abs(P.Y - MainRoadY) < RoadWidth * 0.5f + 300.f + Margin && P.X > MainRoadX0 - 200.f && P.X < MainRoadX1 + 200.f) { return false; }
-	if (FMath::Abs(P.X - CrossRoadX) < RoadWidth * 0.5f + 300.f + Margin && P.Y > CrossRoadY0 - 200.f && P.Y < CrossRoadY1 + 200.f) { return false; }
+	if (FMath::Abs(P.Y - WbMainRoadY) < WbRoadWidth * 0.5f + 300.f + Margin && P.X > WbMainRoadX0 - 200.f && P.X < WbMainRoadX1 + 200.f) { return false; }
+	if (FMath::Abs(P.X - WbCrossRoadX) < WbRoadWidth * 0.5f + 300.f + Margin && P.Y > WbCrossRoadY0 - 200.f && P.Y < WbCrossRoadY1 + 200.f) { return false; }
 	const FVector Depot = LivreurLayout::DepotCenter();
 	if (FMath::Abs(P.X - Depot.X) < 2600.f + Margin && FMath::Abs(P.Y - Depot.Y) < 1700.f + Margin) { return false; }
 	for (const FHouseDef& H : LivreurData::GetHouses())
@@ -222,12 +222,12 @@ void ALivreurWorldBuilder::BuildStreetProps()
 		return FMath::Abs(P.X) < 1800.f && P.Y < 0.f; // devant le dépôt
 	};
 
-	for (float X = MainRoadX0 + 500.f; X < MainRoadX1; X += 1600.f)
+	for (float X = WbMainRoadX0 + 500.f; X < WbMainRoadX1; X += 1600.f)
 	{
 		for (float Sign : { -1.f, 1.f })
 		{
-			const FVector2D P(X, Sign * (RoadWidth * 0.5f + 180.f));
-			if (FMath::Abs(X - CrossRoadX) < 1000.f || IsNearDriveway(P)) { continue; }
+			const FVector2D P(X, Sign * (WbRoadWidth * 0.5f + 180.f));
+			if (FMath::Abs(X - WbCrossRoadX) < 1000.f || IsNearDriveway(P)) { continue; }
 			Poles->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, 300.f), FVector(0.12f, 0.12f, 6.f)));
 			Lamps->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y - Sign * 60.f, 600.f), FVector(0.9f, 0.4f, 0.12f)));
 		}

@@ -14,19 +14,19 @@
 
 namespace
 {
-	const float MaxForwardSpeed = 2200.f;  // cm/s (~80 km/h)
-	const float MaxReverseSpeed = 700.f;
-	const float Acceleration = 850.f;
-	const float BrakeDecel = 2400.f;
-	const float CoastDecel = 380.f;
-	const float HandbrakeDecel = 3200.f;
-	const float MaxYawRate = 52.f;         // degrés/s
-	const float ImpactThreshold = 520.f;
+	const float TruckMaxForwardSpeed = 2200.f;  // cm/s (~80 km/h)
+	const float TruckMaxReverseSpeed = 700.f;
+	const float TruckAcceleration = 850.f;
+	const float TruckBrakeDecel = 2400.f;
+	const float TruckCoastDecel = 380.f;
+	const float TruckHandbrakeDecel = 3200.f;
+	const float TruckMaxYawRate = 52.f;         // degrés/s
+	const float TruckImpactThreshold = 520.f;
 
 	// Grille de chargement : 3 rangées x 3 étages x 2 colonnes
-	const float SlotRowX[3] = { 55.f, -80.f, -215.f };
-	const float SlotLaneY[2] = { -55.f, 55.f };
-	const float SlotLayerZ[3] = { -95.f, -50.f, -5.f };
+	const float TruckSlotRowX[3] = { 55.f, -80.f, -215.f };
+	const float TruckSlotLaneY[2] = { -55.f, 55.f };
+	const float TruckSlotLayerZ[3] = { -95.f, -50.f, -5.f };
 }
 
 ADeliveryTruck::ADeliveryTruck()
@@ -242,30 +242,30 @@ void ADeliveryTruck::Simulate(float DeltaSeconds)
 {
 	if (bHandbrake)
 	{
-		Speed = FMath::FInterpConstantTo(Speed, 0.f, DeltaSeconds, HandbrakeDecel);
+		Speed = FMath::FInterpConstantTo(Speed, 0.f, DeltaSeconds, TruckHandbrakeDecel);
 	}
 	else if (FMath::Abs(Throttle) > 0.05f)
 	{
 		if (Speed * Throttle < 0.f)
 		{
-			Speed += Throttle * BrakeDecel * DeltaSeconds; // on freine avant de repartir en sens inverse
+			Speed += Throttle * TruckBrakeDecel * DeltaSeconds; // on freine avant de repartir en sens inverse
 		}
 		else
 		{
-			Speed += Throttle * Acceleration * DeltaSeconds;
+			Speed += Throttle * TruckAcceleration * DeltaSeconds;
 		}
 	}
 	else
 	{
-		Speed = FMath::FInterpConstantTo(Speed, 0.f, DeltaSeconds, CoastDecel);
+		Speed = FMath::FInterpConstantTo(Speed, 0.f, DeltaSeconds, TruckCoastDecel);
 	}
-	Speed = FMath::Clamp(Speed, -MaxReverseSpeed, MaxForwardSpeed);
+	Speed = FMath::Clamp(Speed, -TruckMaxReverseSpeed, TruckMaxForwardSpeed);
 
 	const float SpeedAlpha = FMath::Clamp(FMath::Abs(Speed) / 450.f, 0.f, 1.f);
-	const float HighSpeedDamp = 1.f - 0.35f * FMath::Clamp(FMath::Abs(Speed) / MaxForwardSpeed, 0.f, 1.f);
+	const float HighSpeedDamp = 1.f - 0.35f * FMath::Clamp(FMath::Abs(Speed) / TruckMaxForwardSpeed, 0.f, 1.f);
 	const float Dir = Speed >= 0.f ? 1.f : -1.f;
 	FRotator Rot = GetActorRotation();
-	Rot.Yaw += Steer * MaxYawRate * SpeedAlpha * HighSpeedDamp * Dir * DeltaSeconds;
+	Rot.Yaw += Steer * TruckMaxYawRate * SpeedAlpha * HighSpeedDamp * Dir * DeltaSeconds;
 	Rot.Pitch = 0.f;
 	Rot.Roll = 0.f;
 	SetActorRotation(Rot);
@@ -279,7 +279,7 @@ void ADeliveryTruck::Simulate(float DeltaSeconds)
 		const FVector Slide = FVector::VectorPlaneProject(Delta * (1.f - Hit.Time), Hit.ImpactNormal);
 		AddActorWorldOffset(FVector(Slide.X, Slide.Y, 0.f), true);
 		Speed *= (Impact > 300.f) ? -0.2f : 0.7f;
-		if (Impact > ImpactThreshold)
+		if (Impact > TruckImpactThreshold)
 		{
 			ReportImpact(Impact);
 		}
@@ -334,7 +334,7 @@ void ADeliveryTruck::ServerApplyImpact(float ImpactSpeed)
 	{
 		return;
 	}
-	const float Damage = FMath::Clamp((ImpactSpeed - ImpactThreshold) / 40.f + 4.f, 2.f, 45.f);
+	const float Damage = FMath::Clamp((ImpactSpeed - TruckImpactThreshold) / 40.f + 4.f, 2.f, 45.f);
 	int32 Count = 0;
 	for (ACarryableActor* Item : Cargo)
 	{
@@ -413,7 +413,7 @@ FVector ADeliveryTruck::GetSlotLocation(int32 Slot) const
 	const int32 Row = Slot / 6;
 	const int32 Layer = (Slot % 6) / 2;
 	const int32 Lane = Slot % 2;
-	return FVector(SlotRowX[Row], SlotLaneY[Lane], SlotLayerZ[Layer]);
+	return FVector(TruckSlotRowX[Row], TruckSlotLaneY[Lane], TruckSlotLayerZ[Layer]);
 }
 
 bool ADeliveryTruck::HasFreeSlot() const
@@ -490,7 +490,7 @@ ACarryableActor* ADeliveryTruck::GetUnloadCandidate() const
 
 bool ADeliveryTruck::IsCargoComponent(const UPrimitiveComponent* Comp) const
 {
-	return Comp == CargoFloor || Comp == CargoWallL || Comp == CargoWallR || Comp == CargoFront || Comp == CargoRoof || Comp == Bumper;
+	return Comp == CargoFloor.Get() || Comp == CargoWallL.Get() || Comp == CargoWallR.Get() || Comp == CargoFront.Get() || Comp == CargoRoof.Get() || Comp == Bumper.Get();
 }
 
 // ---------------------------------------------------------------------------
@@ -512,11 +512,11 @@ FText ADeliveryTruck::GetInteractText(const ALivreurCharacter* By, const UPrimit
 		return FText::FromString(HasFreeSlot() ? FString::Printf(TEXT("E : Charger %s dans le camion"), *Carried->GetItemName())
 			: FString(TEXT("Le camion est plein !")));
 	}
-	if (Comp == DoorL)
+	if (Comp == DoorL.Get())
 	{
 		return Driver ? FText::GetEmpty() : FText::FromString(TEXT("E : Conduire le camion"));
 	}
-	if (Comp == DoorR)
+	if (Comp == DoorR.Get())
 	{
 		return Passenger ? FText::GetEmpty() : FText::FromString(TEXT("E : Monter côté passager"));
 	}
@@ -553,7 +553,7 @@ void ADeliveryTruck::Interact(ALivreurCharacter* By, UPrimitiveComponent* Comp)
 		LoadCargo(Item);
 		return;
 	}
-	if (Comp == DoorL && !Driver)
+	if (Comp == DoorL.Get() && !Driver)
 	{
 		Driver = By;
 		By->Server_SitInTruck(this, 0);
@@ -566,7 +566,7 @@ void ADeliveryTruck::Interact(ALivreurCharacter* By, UPrimitiveComponent* Comp)
 		ForceNetUpdate();
 		return;
 	}
-	if (Comp == DoorR && !Passenger)
+	if (Comp == DoorR.Get() && !Passenger)
 	{
 		Passenger = By;
 		By->Server_SitInTruck(this, 1);
