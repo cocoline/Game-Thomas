@@ -117,20 +117,22 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 	}
 
 	UFont* Medium = GEngine->GetMediumFont();
+	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
+	auto Adapt = [PC](const FText& T) { return PC ? PC->AdaptPrompt(T.ToString()) : T.ToString(); };
 	float Y = CY + 60.f * UI;
 	if (!Char->GetInfoPrompt().IsEmpty())
 	{
-		Text(Char->GetInfoPrompt().ToString(), CX, Y, HudSoft, Medium, 1.f, true);
+		Text(Adapt(Char->GetInfoPrompt()), CX, Y, HudSoft, Medium, 1.f, true);
 		Y += 30.f * UI;
 	}
 	if (!Char->GetInteractPrompt().IsEmpty())
 	{
-		Text(Char->GetInteractPrompt().ToString(), CX, Y, FLinearColor::White, Medium, 1.2f, true);
+		Text(Adapt(Char->GetInteractPrompt()), CX, Y, FLinearColor::White, Medium, 1.2f, true);
 		Y += 34.f * UI;
 	}
 	if (!Char->GetUsePrompt().IsEmpty())
 	{
-		Text(Char->GetUsePrompt().ToString(), CX, Y, HudOrange, Medium, 1.1f, true);
+		Text(Adapt(Char->GetUsePrompt()), CX, Y, HudOrange, Medium, 1.1f, true);
 		Y += 34.f * UI;
 	}
 	const float Progress = Char->GetHoldProgress();
@@ -145,6 +147,8 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 void ALivreurHUD::DrawToolbar(ALivreurCharacter* Char)
 {
 	const int32 N = (int32)ELivreurTool::Count;
+	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
+	const bool bPad = PC && PC->IsUsingGamepad();
 	const float SlotW = 130.f * UI, SlotH = 54.f * UI, Gap = 8.f * UI;
 	const float Total = N * SlotW + (N - 1) * Gap;
 	const float X0 = (Canvas->ClipX - Total) * 0.5f;
@@ -156,10 +160,13 @@ void ALivreurHUD::DrawToolbar(ALivreurCharacter* Char)
 		const bool bSel = (int32)Char->GetTool() == i;
 		const float X = X0 + i * (SlotW + Gap);
 		Panel(X, Y0, SlotW, SlotH, bSel ? FLinearColor(1.f, 0.5f, 0.05f, 0.85f) : FLinearColor(0.f, 0.f, 0.f, 0.55f));
-		Text(FString::FromInt(i + 1), X + 6.f * UI, Y0 + 4.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.7f), Small, 1.f);
+		if (!bPad)
+		{
+			Text(FString::FromInt(i + 1), X + 6.f * UI, Y0 + 4.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.7f), Small, 1.f);
+		}
 		Text(LivreurData::GetToolName((ELivreurTool)i), X + SlotW * 0.5f, Y0 + SlotH * 0.35f, FLinearColor::White, Medium, 0.95f, true);
 	}
-	Text(TEXT("Outils : 1-5, molette ou LB / RB"), Canvas->ClipX * 0.5f, Y0 - 24.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.6f), Small, 1.f, true);
+	Text(bPad ? TEXT("Outils : LB / RB ou croix") : TEXT("Outils : 1-5 ou molette"), Canvas->ClipX * 0.5f, Y0 - 24.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.6f), Small, 1.f, true);
 }
 
 void ALivreurHUD::DrawStatus(ALivreurGameState* GS)
@@ -339,6 +346,7 @@ void ALivreurHUD::DrawNotifications()
 	const float Now = GetWorld()->GetTimeSeconds();
 	Notifications.RemoveAll([Now](const FLivreurNotification& N) { return Now - N.Time > 9.f; });
 	UFont* Medium = GEngine->GetMediumFont();
+	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
 	float Y = Canvas->ClipY - 140.f * UI - Notifications.Num() * 28.f * UI;
 	for (const FLivreurNotification& N : Notifications)
 	{
@@ -346,10 +354,11 @@ void ALivreurHUD::DrawNotifications()
 		const float Alpha = FMath::Clamp(9.f - Age, 0.f, 1.f);
 		FLinearColor Col = N.Color;
 		Col.A = Alpha;
+		const FString Shown = PC ? PC->AdaptPrompt(N.Text) : N.Text;
 		float TW = 0.f, TH = 0.f;
-		GetTextSize(N.Text, TW, TH, Medium, 0.9f * UI);
+		GetTextSize(Shown, TW, TH, Medium, 0.9f * UI);
 		Panel(14.f * UI, Y - 3.f * UI, TW + 20.f * UI, 26.f * UI, FLinearColor(0.f, 0.f, 0.f, 0.5f * Alpha));
-		Text(N.Text, 24.f * UI, Y, Col, Medium, 0.9f);
+		Text(Shown, 24.f * UI, Y, Col, Medium, 0.9f);
 		Y += 28.f * UI;
 	}
 }
@@ -426,7 +435,7 @@ void ALivreurHUD::DrawDriving(ALivreurCharacter* Char)
 
 void ALivreurHUD::DrawHelp()
 {
-	static const TCHAR* Lines[] = {
+	static const TCHAR* KeyboardLines[] = {
 		TEXT("COMMANDES  (F1 / H pour masquer)"),
 		TEXT("ZQSD / WASD : se déplacer     Maj : courir     Espace : sauter"),
 		TEXT("E ou clic gauche : prendre / poser / charger / conduire / parler"),
@@ -434,21 +443,43 @@ void ALivreurHUD::DrawHelp()
 		TEXT("R ou clic droit : pivoter l'objet porté"),
 		TEXT("1 Mains  2 Cutter  3 Tournevis  4 Clé Allen  5 Marteau"),
 		TEXT("Échap / P : menu"),
-		TEXT("Manette : stick G bouger, stick D regarder, A sauter, X interagir"),
-		TEXT("RT outil, B/LT pivoter, L3 courir, LB/RB outils, Menu pause, Vue aide"),
+	};
+	static const TCHAR* GamepadLines[] = {
+		TEXT("COMMANDES MANETTE  (Vue pour masquer)"),
+		TEXT("Stick G : se déplacer     L3 : courir     A : sauter"),
+		TEXT("X ou RT : prendre / poser / charger / conduire / parler"),
+		TEXT("RT maintenu sur un carton ou un kit : utiliser l'outil"),
+		TEXT("B ou LT : pivoter l'objet porté     Stick D : regarder"),
+		TEXT("LB / RB : outil précédent / suivant   Croix haut Mains, bas Cutter"),
+		TEXT("Menu : pause"),
+	};
+	static const TCHAR* ToolLines[] = {
 		TEXT(""),
 		TEXT("Vis cruciformes / charnières -> Tournevis"),
 		TEXT("Six pans / hexagonal -> Clé Allen"),
 		TEXT("Chevilles / clous / tapoter -> Marteau"),
 		TEXT("Emboîter / poser / clipser -> Mains"),
 	};
+	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
+	const bool bPad = PC && PC->IsUsingGamepad();
+	TArray<const TCHAR*> Lines;
+	if (bPad)
+	{
+		Lines.Append(GamepadLines, UE_ARRAY_COUNT(GamepadLines));
+	}
+	else
+	{
+		Lines.Append(KeyboardLines, UE_ARRAY_COUNT(KeyboardLines));
+	}
+	const int32 FirstToolLine = Lines.Num() + 1;
+	Lines.Append(ToolLines, UE_ARRAY_COUNT(ToolLines));
 	UFont* Small = GEngine->GetSmallFont();
-	const int32 N = UE_ARRAY_COUNT(Lines);
+	const int32 N = Lines.Num();
 	const float X = 24.f * UI;
 	const float Y = 140.f * UI;
 	Panel(X - 10.f * UI, Y - 8.f * UI, 520.f * UI, (N * 21.f + 14.f) * UI);
 	for (int32 i = 0; i < N; ++i)
 	{
-		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? HudOrange : (i >= 10 ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
+		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? HudOrange : (i >= FirstToolLine ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
 	}
 }

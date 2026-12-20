@@ -34,6 +34,12 @@ public:
 	void ToggleHelp();
 	bool IsHelpVisible() const { return bShowHelp; }
 
+	/** Détecte le dernier appareil utilisé (manette ou clavier/souris) pour adapter les textes. */
+	virtual bool InputKey(const FInputKeyParams& Params) override;
+	bool IsUsingGamepad() const { return bUsingGamepad; }
+	/** Remplace les touches clavier/souris d'une invite par les boutons manette si besoin. */
+	FString AdaptPrompt(const FString& Text) const;
+
 	UFUNCTION(Server, Reliable) void ServerSetAppearance(const FLivreurAppearance& Appearance);
 	UFUNCTION(Server, Reliable) void ServerAbandonContract();
 	UFUNCTION(Server, Reliable) void ServerResetTruck();
@@ -62,5 +68,6 @@ private:
 	TSharedPtr<SLivreurPauseMenu> PauseMenu;
 	TSharedPtr<SWidget> PauseContainer;
 	bool bShowHelp = true;
+	bool bUsingGamepad = false;
 	FTimerHandle HelpTimer;
 };

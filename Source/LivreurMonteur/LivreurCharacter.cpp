@@ -471,7 +471,7 @@ void ALivreurCharacter::Input_LookStick(const FInputActionValue& Value)
 	const float CurveY = FMath::Sign(Y) * Y * Y;
 	FRotator R = PC->GetControlRotation();
 	R.Yaw += CurveX * StickYawRate * Dt;
-	R.Pitch = FMath::ClampAngle(R.Pitch + (double)(CurveY * StickPitchRate * Dt), -85.0, 85.0);
+	R.Pitch = FMath::ClampAngle(R.Pitch - (double)(CurveY * StickPitchRate * Dt), -85.0, 85.0);
 	PC->SetControlRotation(R);
 }
 

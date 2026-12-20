@@ -82,6 +82,8 @@ En camion : ZQSD pour accélérer / freiner / tourner, E pour descendre.
 
 Dans les menus : stick gauche ou croix pour naviguer, A / Croix pour valider, B / Rond pour revenir.
 
+Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiquement au dernier appareil utilisé : touches clavier/souris ou boutons de la manette (noms Xbox).
+
 ---
 
 ## 3. Déroulement d'une livraison

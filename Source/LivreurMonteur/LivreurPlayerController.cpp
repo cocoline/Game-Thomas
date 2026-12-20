@@ -1,4 +1,6 @@
 ﻿#include "LivreurPlayerController.h"
+#include "GameFramework/PlayerInput.h"
+#include "Engine/EngineBaseTypes.h"
 #include "LivreurPlayerState.h"
 #include "LivreurGameInstance.h"
 #include "LivreurGameMode.h"
@@ -291,4 +293,50 @@ void ALivreurPlayerController::ClientNotify_Implementation(const FString& Messag
 	{
 		LHUD->AddNotification(Message, Color);
 	}
+}
+
+bool ALivreurPlayerController::InputKey(const FInputKeyParams& Params)
+{
+	const FKey& Key = Params.Key;
+	if (Key.IsGamepadKey())
+	{
+		// Les sticks envoient de petites valeurs en permanence : on ne bascule qu'au-delà d'un seuil.
+		if (Key.IsAnalog() ? FMath::Abs(Params.Delta.X) > 0.3 : Params.Event == IE_Pressed)
+		{
+			bUsingGamepad = true;
+		}
+	}
+	else if (Key.IsMouseButton() || !Key.IsAnalog())
+	{
+		if (Params.Event == IE_Pressed)
+		{
+			bUsingGamepad = false;
+		}
+	}
+	else if (FMath::Abs(Params.Delta.X) > 2.0)
+	{
+		// Mouvement franc de la souris.
+		bUsingGamepad = false;
+	}
+	return Super::InputKey(Params);
+}
+
+FString ALivreurPlayerController::AdaptPrompt(const FString& Text) const
+{
+	if (!bUsingGamepad)
+	{
+		return Text;
+	}
+	FString Out = Text;
+	Out.ReplaceInline(TEXT("Z/S : avancer/reculer    Q/D : tourner    Espace : frein à main"),
+		TEXT("Stick G : avancer/reculer/tourner    A : frein à main"));
+	Out.ReplaceInline(TEXT("Clic gauche (maintenir)"), TEXT("RT (maintenir)"));
+	Out.ReplaceInline(TEXT("(1-5) et maintenez le clic gauche"), TEXT("(LB / RB) et maintenez RT"));
+	Out.ReplaceInline(TEXT("R : Pivoter"), TEXT("B : Pivoter"));
+	if (Out.StartsWith(TEXT("E : ")))
+	{
+		Out = TEXT("X : ") + Out.RightChop(4);
+	}
+	Out.ReplaceInline(TEXT("    E : "), TEXT("    X : "));
+	return Out;
 }
