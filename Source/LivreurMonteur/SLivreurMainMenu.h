@@ -23,6 +23,8 @@ public:
 	void Construct(const FArguments& InArgs);
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
+	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 
 private:
 	enum EPage { Page_Main = 0, Page_Host, Page_Join, Page_Customize, Page_Help };
@@ -54,4 +56,10 @@ private:
 	FLivreurAppearance Edit;
 	int32 HostMaxPlayers = 4;
 	int32 LastSerial = -1;
+
+	// Manette : premier bouton de chaque page (reçoit le focus), page en cours de construction.
+	TSharedPtr<SWidget> PageFocus[5];
+	int32 BuildingPage = -1;
+	EPage CurrentPage = Page_Main;
+	void FocusCurrentPage();
 };

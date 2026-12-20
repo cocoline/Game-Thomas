@@ -159,7 +159,7 @@ void ALivreurHUD::DrawToolbar(ALivreurCharacter* Char)
 		Text(FString::FromInt(i + 1), X + 6.f * UI, Y0 + 4.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.7f), Small, 1.f);
 		Text(LivreurData::GetToolName((ELivreurTool)i), X + SlotW * 0.5f, Y0 + SlotH * 0.35f, FLinearColor::White, Medium, 0.95f, true);
 	}
-	Text(TEXT("Outils : 1-5 ou molette"), Canvas->ClipX * 0.5f, Y0 - 24.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.6f), Small, 1.f, true);
+	Text(TEXT("Outils : 1-5, molette ou LB / RB"), Canvas->ClipX * 0.5f, Y0 - 24.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.6f), Small, 1.f, true);
 }
 
 void ALivreurHUD::DrawStatus(ALivreurGameState* GS)
@@ -434,6 +434,8 @@ void ALivreurHUD::DrawHelp()
 		TEXT("R ou clic droit : pivoter l'objet porté"),
 		TEXT("1 Mains  2 Cutter  3 Tournevis  4 Clé Allen  5 Marteau"),
 		TEXT("Échap / P : menu"),
+		TEXT("Manette : stick G bouger, stick D regarder, A sauter, X interagir"),
+		TEXT("RT outil, B/LT pivoter, L3 courir, LB/RB outils, Menu pause, Vue aide"),
 		TEXT(""),
 		TEXT("Vis cruciformes / charnières -> Tournevis"),
 		TEXT("Six pans / hexagonal -> Clé Allen"),
@@ -447,6 +449,6 @@ void ALivreurHUD::DrawHelp()
 	Panel(X - 10.f * UI, Y - 8.f * UI, 520.f * UI, (N * 21.f + 14.f) * UI);
 	for (int32 i = 0; i < N; ++i)
 	{
-		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? HudOrange : (i >= 8 ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
+		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? HudOrange : (i >= 10 ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
 	}
 }

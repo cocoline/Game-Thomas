@@ -31,6 +31,7 @@ void ALivreurPlayerController::EnsureInputCreated()
 	};
 	IA_Move = MakeAction(TEXT("IA_Move"), EInputActionValueType::Axis2D);
 	IA_Look = MakeAction(TEXT("IA_Look"), EInputActionValueType::Axis2D);
+	IA_LookStick = MakeAction(TEXT("IA_LookStick"), EInputActionValueType::Axis2D);
 	IA_Jump = MakeAction(TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	IA_Sprint = MakeAction(TEXT("IA_Sprint"), EInputActionValueType::Boolean);
 	IA_Interact = MakeAction(TEXT("IA_Interact"), EInputActionValueType::Boolean);
@@ -106,6 +107,36 @@ void ALivreurPlayerController::EnsureInputCreated()
 	Mapping->MapKey(IA_Tool5, EKeys::NumPadFive);
 	Mapping->MapKey(IA_ToolNext, EKeys::MouseScrollDown);
 	Mapping->MapKey(IA_ToolPrev, EKeys::MouseScrollUp);
+
+	// ---- Manette (Xbox / PlayStation via XInput, Steam Input...) ----
+	{
+		// Stick gauche : se déplacer / conduire (Y = accélérer, X = tourner)
+		FEnhancedActionKeyMapping& M = Mapping->MapKey(IA_Move, EKeys::Gamepad_Left2D);
+		UInputModifierDeadZone* Dead = NewObject<UInputModifierDeadZone>(Mapping);
+		Dead->LowerThreshold = 0.2f;
+		M.Modifiers.Add(Dead);
+	}
+	{
+		// Stick droit : regarder (vitesse appliquée par le personnage, en degrés/seconde)
+		FEnhancedActionKeyMapping& M = Mapping->MapKey(IA_LookStick, EKeys::Gamepad_Right2D);
+		UInputModifierDeadZone* Dead = NewObject<UInputModifierDeadZone>(Mapping);
+		Dead->LowerThreshold = 0.15f;
+		M.Modifiers.Add(Dead);
+	}
+	Mapping->MapKey(IA_Jump, EKeys::Gamepad_FaceButton_Bottom);        // A / Croix : sauter, frein à main
+	Mapping->MapKey(IA_Interact, EKeys::Gamepad_FaceButton_Left);      // X / Carré : interagir
+	Mapping->MapKey(IA_Use, EKeys::Gamepad_RightTrigger);              // RT / R2 : utiliser l'outil
+	Mapping->MapKey(IA_Rotate, EKeys::Gamepad_FaceButton_Right);       // B / Rond : pivoter l'objet
+	Mapping->MapKey(IA_Rotate, EKeys::Gamepad_LeftTrigger);            // LT / L2 : pivoter l'objet
+	Mapping->MapKey(IA_Sprint, EKeys::Gamepad_LeftThumbstick);         // L3 : courir
+	Mapping->MapKey(IA_ToolNext, EKeys::Gamepad_RightShoulder);        // RB / R1 : outil suivant
+	Mapping->MapKey(IA_ToolPrev, EKeys::Gamepad_LeftShoulder);         // LB / L1 : outil précédent
+	Mapping->MapKey(IA_ToolNext, EKeys::Gamepad_DPad_Right);
+	Mapping->MapKey(IA_ToolPrev, EKeys::Gamepad_DPad_Left);
+	Mapping->MapKey(IA_Tool1, EKeys::Gamepad_DPad_Up);                 // Croix haut : mains
+	Mapping->MapKey(IA_Tool2, EKeys::Gamepad_DPad_Down);               // Croix bas : cutter
+	Mapping->MapKey(IA_Pause, EKeys::Gamepad_Special_Right);           // Menu / Options : pause
+	Mapping->MapKey(IA_Help, EKeys::Gamepad_Special_Left);             // Vue / Share : aide
 
 	Mapping->MapKey(IA_Pause, EKeys::Escape);
 	Mapping->MapKey(IA_Pause, EKeys::P);

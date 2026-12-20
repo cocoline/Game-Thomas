@@ -16,6 +16,8 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Text/STextBlock.h"
 #include "SocketSubsystem.h"
+#include "Framework/Application/SlateApplication.h"
+#include "InputCoreTypes.h"
 #include "IPAddress.h"
 
 namespace
@@ -42,6 +44,14 @@ void SLivreurMainMenu::Construct(const FArguments& InArgs)
 	{
 		Edit = GI->GetAppearance();
 	}
+
+	// Pages construites dans l'ordre : le premier bouton de chacune reçoit le focus manette.
+	BuildingPage = Page_Main;      const TSharedRef<SWidget> MainPage = MakeMainPage();
+	BuildingPage = Page_Host;      const TSharedRef<SWidget> HostPage = MakeHostPage();
+	BuildingPage = Page_Join;      const TSharedRef<SWidget> JoinPage = MakeJoinPage();
+	BuildingPage = Page_Customize; const TSharedRef<SWidget> CustomizePage = MakeCustomizePage();
+	BuildingPage = Page_Help;      const TSharedRef<SWidget> HelpPage = MakeHelpPage();
+	BuildingPage = -1;
 
 	ChildSlot
 	[
@@ -77,11 +87,11 @@ void SLivreurMainMenu::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().FillHeight(1.f)
 					[
 						SAssignNew(Switcher, SWidgetSwitcher)
-						+ SWidgetSwitcher::Slot()[ MakeMainPage() ]
-						+ SWidgetSwitcher::Slot()[ MakeHostPage() ]
-						+ SWidgetSwitcher::Slot()[ MakeJoinPage() ]
-						+ SWidgetSwitcher::Slot()[ MakeCustomizePage() ]
-						+ SWidgetSwitcher::Slot()[ MakeHelpPage() ]
+						+ SWidgetSwitcher::Slot()[ MainPage ]
+						+ SWidgetSwitcher::Slot()[ HostPage ]
+						+ SWidgetSwitcher::Slot()[ JoinPage ]
+						+ SWidgetSwitcher::Slot()[ CustomizePage ]
+						+ SWidgetSwitcher::Slot()[ HelpPage ]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 0.f))
 					[
@@ -105,10 +115,49 @@ ULivreurGameInstance* SLivreurMainMenu::GetGI() const
 
 void SLivreurMainMenu::ShowPage(EPage Page)
 {
+	CurrentPage = Page;
 	if (Switcher.IsValid())
 	{
 		Switcher->SetActiveWidgetIndex((int32)Page);
 	}
+	FocusCurrentPage();
+}
+
+void SLivreurMainMenu::FocusCurrentPage()
+{
+	const TSharedPtr<SWidget>& Target = PageFocus[(int32)CurrentPage];
+	if (Target.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().SetAllUserFocus(Target, EFocusCause::SetDirectly);
+	}
+}
+
+FReply SLivreurMainMenu::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent)
+{
+	// Le menu reçoit le focus à l'ouverture : on le passe au premier bouton de la page (navigation manette).
+	const TSharedPtr<SWidget>& Target = PageFocus[(int32)CurrentPage];
+	if (Target.IsValid())
+	{
+		return FReply::Handled().SetUserFocus(Target.ToSharedRef(), EFocusCause::SetDirectly);
+	}
+	return SCompoundWidget::OnFocusReceived(MyGeometry, InFocusEvent);
+}
+
+FReply SLivreurMainMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	if ((Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Escape) && CurrentPage != Page_Main)
+	{
+		if (CurrentPage == Page_Customize)
+		{
+			// Retour = annuler les modifications non enregistrées
+			if (ULivreurGameInstance* GI = GetGI()) { Edit = GI->GetAppearance(); }
+			ApplyPreview();
+		}
+		ShowPage(Page_Main);
+		return FReply::Handled();
+	}
+	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
 }
 
 void SLivreurMainMenu::ApplyPreview()
@@ -157,26 +206,13 @@ void SLivreurMainMenu::Tick(const FGeometry& AllottedGeometry, const double InCu
 
 TSharedRef<SWidget> SLivreurMainMenu::MakeButton(const FString& Label, TFunction<void()> OnClick, bool bPrimary)
 {
-	return SNew(SBox)
-		.HeightOverride(50.f)
-		.Padding(FMargin(0.f, 4.f))
-		[
-			SNew(SButton)
-			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Center)
-			.ButtonColorAndOpacity(bPrimary ? LivreurUI::Accent() : FLinearColor(0.25f, 0.28f, 0.35f))
-			.OnClicked_Lambda([OnClick]()
-			{
-				OnClick();
-				return FReply::Handled();
-			})
-			[
-				SNew(STextBlock)
-				.Text(FText::FromString(Label))
-				.Font(LivreurUI::Font(16, true))
-				.ColorAndOpacity(FLinearColor::White)
-			]
-		];
+	TSharedPtr<SButton> Button;
+	TSharedRef<SWidget> Result = LivreurUI::MakeMenuButton(Label, MoveTemp(OnClick), bPrimary, 50.f, 16, &Button);
+	if (BuildingPage >= 0 && BuildingPage < 5 && !PageFocus[BuildingPage].IsValid())
+	{
+		PageFocus[BuildingPage] = Button;
+	}
+	return Result;
 }
 
 TSharedRef<SWidget> SLivreurMainMenu::MakeLabel(const FString& Label, int32 Size, bool bBold)
@@ -596,7 +632,9 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		"Propre : rapportez les emballages au camion ou à la benne de recyclage du dépôt.\n\n"
 		"COMMANDES\n"
 		"ZQSD/WASD déplacement, Maj courir, Espace sauter (frein à main en camion), E interagir,\n"
-		"clic gauche utiliser l'outil, R ou clic droit pivoter, 1-5 / molette outils, F1 aide, Échap/P menu.");
+		"clic gauche utiliser l'outil, R ou clic droit pivoter, 1-5 / molette outils, F1 aide, Échap/P menu.\n"
+		"MANETTE : stick gauche déplacement/conduite, stick droit caméra, A sauter/frein à main, X interagir,\n"
+		"RT utiliser l'outil, B ou LT pivoter, L3 courir, LB/RB et croix outils, Menu pause, Vue aide.");
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))
 		[

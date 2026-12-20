@@ -86,7 +86,7 @@ void SLivreurPauseMenu::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						MakeButton(TEXT("Afficher / masquer l'aide (F1)"), [this]()
+						MakeButton(TEXT("Afficher / masquer l'aide (F1 / Vue)"), [this]()
 						{
 							if (ALivreurPlayerController* PC = OwnerPC.Get())
 							{
@@ -130,32 +130,28 @@ void SLivreurPauseMenu::Construct(const FArguments& InArgs)
 
 TSharedRef<SWidget> SLivreurPauseMenu::MakeButton(const FString& Label, TFunction<void()> OnClick, bool bPrimary)
 {
-	return SNew(SBox)
-		.HeightOverride(48.f)
-		.Padding(FMargin(0.f, 4.f))
-		[
-			SNew(SButton)
-			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Center)
-			.ButtonColorAndOpacity(bPrimary ? LivreurUI::Accent() : FLinearColor(0.25f, 0.28f, 0.35f))
-			.OnClicked_Lambda([OnClick]()
-			{
-				OnClick();
-				return FReply::Handled();
-			})
-			[
-				SNew(STextBlock)
-				.Text(FText::FromString(Label))
-				.Font(LivreurUI::Font(15, true))
-				.ColorAndOpacity(FLinearColor::White)
-			]
-		];
+	TSharedPtr<SButton> Button;
+	TSharedRef<SWidget> Result = LivreurUI::MakeMenuButton(Label, MoveTemp(OnClick), bPrimary, 48.f, 15, &Button);
+	if (!FirstButton.IsValid())
+	{
+		FirstButton = Button; // "Reprendre" : focus par défaut pour la manette
+	}
+	return Result;
+}
+
+FReply SLivreurPauseMenu::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent)
+{
+	if (FirstButton.IsValid())
+	{
+		return FReply::Handled().SetUserFocus(FirstButton.ToSharedRef(), EFocusCause::SetDirectly);
+	}
+	return SCompoundWidget::OnFocusReceived(MyGeometry, InFocusEvent);
 }
 
 FReply SLivreurPauseMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
 	const FKey Key = InKeyEvent.GetKey();
-	if (Key == EKeys::Escape || Key == EKeys::P)
+	if (Key == EKeys::Escape || Key == EKeys::P || Key == EKeys::Gamepad_Special_Right || Key == EKeys::Gamepad_FaceButton_Right)
 	{
 		if (ALivreurPlayerController* PC = OwnerPC.Get())
 		{

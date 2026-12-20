@@ -401,6 +401,7 @@ void ALivreurCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	EIC->BindAction(PC->IA_Move, ETriggerEvent::Triggered, this, &ALivreurCharacter::Input_Move);
 	EIC->BindAction(PC->IA_Move, ETriggerEvent::Completed, this, &ALivreurCharacter::Input_MoveStop);
 	EIC->BindAction(PC->IA_Look, ETriggerEvent::Triggered, this, &ALivreurCharacter::Input_Look);
+	EIC->BindAction(PC->IA_LookStick, ETriggerEvent::Triggered, this, &ALivreurCharacter::Input_LookStick);
 	EIC->BindAction(PC->IA_Jump, ETriggerEvent::Started, this, &ALivreurCharacter::Input_JumpStart);
 	EIC->BindAction(PC->IA_Jump, ETriggerEvent::Completed, this, &ALivreurCharacter::Input_JumpStop);
 	EIC->BindAction(PC->IA_Sprint, ETriggerEvent::Started, this, &ALivreurCharacter::Input_SprintStart);
@@ -450,6 +451,28 @@ void ALivreurCharacter::Input_Look(const FInputActionValue& Value)
 	const FVector2D V = Value.Get<FVector2D>();
 	AddControllerYawInput(V.X);
 	AddControllerPitchInput(V.Y);
+}
+
+void ALivreurCharacter::Input_LookStick(const FInputActionValue& Value)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+	// Vitesse en degrés par seconde, indépendante des images/seconde.
+	// La limite haut/bas de la vue est appliquée ensuite par le PlayerCameraManager.
+	const FVector2D V = Value.Get<FVector2D>();
+	const float Dt = GetWorld()->GetDeltaSeconds();
+	// Courbe progressive : précis au centre, rapide en bout de course.
+	const float X = (float)V.X;
+	const float Y = (float)V.Y;
+	const float CurveX = FMath::Sign(X) * X * X;
+	const float CurveY = FMath::Sign(Y) * Y * Y;
+	FRotator R = PC->GetControlRotation();
+	R.Yaw += CurveX * StickYawRate * Dt;
+	R.Pitch = FMath::ClampAngle(R.Pitch + (double)(CurveY * StickPitchRate * Dt), -85.0, 85.0);
+	PC->SetControlRotation(R);
 }
 
 void ALivreurCharacter::Input_JumpStart()

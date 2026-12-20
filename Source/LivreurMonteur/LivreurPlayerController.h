@@ -42,6 +42,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> IA_Move;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> IA_Look;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> IA_LookStick;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> IA_Jump;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> IA_Sprint;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> IA_Interact;

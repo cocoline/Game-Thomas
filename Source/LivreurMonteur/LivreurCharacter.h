@@ -80,6 +80,7 @@ protected:
 	void Input_Move(const FInputActionValue& Value);
 	void Input_MoveStop(const FInputActionValue& Value);
 	void Input_Look(const FInputActionValue& Value);
+	void Input_LookStick(const FInputActionValue& Value);
 	void Input_JumpStart();
 	void Input_JumpStop();
 	void Input_SprintStart();
@@ -148,4 +149,6 @@ protected:
 	static constexpr float WalkSpeed = 430.f;
 	static constexpr float SprintSpeed = 700.f;
 	static constexpr float InteractRange = 360.f;
+	static constexpr float StickYawRate = 170.f;   // degrés/s au stick droit
+	static constexpr float StickPitchRate = 110.f;
 };

@@ -64,6 +64,24 @@ de `/Engine/BasicShapes` et de la carte `Entry`.
 
 En camion : ZQSD pour accélérer / freiner / tourner, E pour descendre.
 
+### Manette (Xbox / PlayStation, branchée avant de lancer le jeu)
+
+| Action | Manette Xbox | Manette PlayStation |
+|---|---|---|
+| Se déplacer / conduire | Stick gauche | Stick gauche |
+| Regarder | Stick droit | Stick droit |
+| Courir | L3 (clic stick gauche) | L3 |
+| Sauter / frein à main | A | Croix |
+| Interagir | X | Carré |
+| Utiliser l'outil (maintenir) — sinon, interagir | RT | R2 |
+| Pivoter l'objet porté | B ou LT | Rond ou L2 |
+| Outil suivant / précédent | RB / LB ou croix droite / gauche | R1 / L1 |
+| Mains / Cutter | Croix haut / bas | Croix haut / bas |
+| Menu pause | Menu (Start) | Options |
+| Aide | Vue (Back) | Partage / Create |
+
+Dans les menus : stick gauche ou croix pour naviguer, A / Croix pour valider, B / Rond pour revenir.
+
 ---
 
 ## 3. Déroulement d'une livraison
