@@ -136,7 +136,7 @@ void AFurnitureActor::UpdatePartVisuals()
 		else
 		{
 			// Dimensions triées : la plus fine à la verticale.
-			TArray<float> Dims = { Part.Size.X, Part.Size.Y, Part.Size.Z };
+			TArray<float> Dims = { (float)Part.Size.X, (float)Part.Size.Y, (float)Part.Size.Z };
 			Dims.Sort([](float A, float B) { return A > B; });
 			const float Len = FMath::Min(Dims[0], 140.f);
 			const FVector Flat(FMath::Min(Dims[1], 70.f), Len, Dims[2]);

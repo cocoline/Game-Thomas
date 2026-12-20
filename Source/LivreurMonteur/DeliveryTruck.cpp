@@ -203,7 +203,7 @@ void ADeliveryTruck::Tick(float DeltaSeconds)
 	if (DeltaSeconds > 0.f)
 	{
 		const float Dir = FVector::DotProduct(Loc - LastLocation, GetActorForwardVector()) >= 0.f ? 1.f : -1.f;
-		EstimatedSpeed = FMath::FInterpTo(EstimatedSpeed, Dir * FVector::Dist2D(Loc, LastLocation) / DeltaSeconds, DeltaSeconds, 6.f);
+		EstimatedSpeed = FMath::FInterpTo(EstimatedSpeed, Dir * (float)FVector::Dist2D(Loc, LastLocation) / DeltaSeconds, DeltaSeconds, 6.f);
 	}
 	LastLocation = Loc;
 
@@ -275,7 +275,7 @@ void ADeliveryTruck::Simulate(float DeltaSeconds)
 	AddActorWorldOffset(Delta, true, &Hit);
 	if (Hit.bBlockingHit)
 	{
-		const float Impact = FMath::Abs(Speed) * FMath::Abs(FVector::DotProduct(Rot.Vector(), Hit.ImpactNormal));
+		const float Impact = FMath::Abs(Speed) * FMath::Abs((float)FVector::DotProduct(Rot.Vector(), Hit.ImpactNormal));
 		const FVector Slide = FVector::VectorPlaneProject(Delta * (1.f - Hit.Time), Hit.ImpactNormal);
 		AddActorWorldOffset(FVector(Slide.X, Slide.Y, 0.f), true);
 		Speed *= (Impact > 300.f) ? -0.2f : 0.7f;

@@ -748,7 +748,7 @@ void ALivreurCharacter::Server_DropCarried()
 	FHitResult WallHit;
 	if (GetWorld()->LineTraceSingleByChannel(WallHit, Origin, Target, ECC_Visibility, Params))
 	{
-		const float Dist = FMath::Max(10.f, WallHit.Distance - Ext.X - 5.f);
+		const float Dist = FMath::Max(10.f, WallHit.Distance - (float)Ext.X - 5.f);
 		Target = Origin + Forward * Dist;
 	}
 

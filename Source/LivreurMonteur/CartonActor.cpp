@@ -84,7 +84,7 @@ void ACartonActor::UpdateVisual()
 	LabelBack->SetText(FText::FromString(Label));
 	LabelFront->SetRelativeLocationAndRotation(FVector(S.X * 0.5f + 0.6f, 0.f, S.Z * 0.5f), FRotator::ZeroRotator);
 	LabelBack->SetRelativeLocationAndRotation(FVector(-S.X * 0.5f - 0.6f, 0.f, S.Z * 0.5f), FRotator(0.f, 180.f, 0.f));
-	const float TextSize = FMath::Clamp(S.Z * 0.22f, 4.f, 8.f);
+	const float TextSize = FMath::Clamp((float)S.Z * 0.22f, 4.f, 8.f);
 	LabelFront->SetWorldSize(TextSize);
 	LabelBack->SetWorldSize(TextSize);
 }
