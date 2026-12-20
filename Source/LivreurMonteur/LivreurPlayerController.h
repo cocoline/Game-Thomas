@@ -34,9 +34,9 @@ public:
 	void ToggleHelp();
 	bool IsHelpVisible() const { return bShowHelp; }
 
-	/** Détecte le dernier appareil utilisé (manette ou clavier/souris) pour adapter les textes. */
-	virtual bool InputKey(const FInputKeyParams& Params) override;
+	/** Dernier appareil utilisé (manette ou clavier/souris), détecté par un préprocesseur Slate. */
 	bool IsUsingGamepad() const { return bUsingGamepad; }
+	void SetUsingGamepad(bool bGamepad) { bUsingGamepad = bGamepad; }
 	/** Remplace les touches clavier/souris d'une invite par les boutons manette si besoin. */
 	FString AdaptPrompt(const FString& Text) const;
 
@@ -69,5 +69,6 @@ private:
 	TSharedPtr<SWidget> PauseContainer;
 	bool bShowHelp = true;
 	bool bUsingGamepad = false;
+	TSharedPtr<class FLivreurInputDeviceDetector> DeviceDetector;
 	FTimerHandle HelpTimer;
 };

@@ -1,6 +1,7 @@
 ﻿#include "LivreurPlayerController.h"
-#include "GameFramework/PlayerInput.h"
-#include "Engine/EngineBaseTypes.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Input/Events.h"
 #include "LivreurPlayerState.h"
 #include "LivreurGameInstance.h"
 #include "LivreurGameMode.h"
@@ -171,6 +172,66 @@ void ALivreurPlayerController::SetupInputComponent()
 	}
 }
 
+/**
+ * Observe toutes les entrées avant le jeu (fonctionne aussi dans les menus) pour savoir
+ * si le joueur utilise la manette ou le clavier/souris. Ne consomme aucune entrée.
+ */
+class FLivreurInputDeviceDetector : public IInputProcessor
+{
+public:
+	explicit FLivreurInputDeviceDetector(ALivreurPlayerController* InOwner) : Owner(InOwner) {}
+
+	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
+
+	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override
+	{
+		Set(InKeyEvent.GetKey().IsGamepadKey());
+		return false;
+	}
+
+	virtual bool HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& InAnalogInputEvent) override
+	{
+		// Les sticks envoient de petites valeurs en permanence : on ne bascule qu'au-delà d'un seuil.
+		if (InAnalogInputEvent.GetKey().IsGamepadKey() && FMath::Abs(InAnalogInputEvent.GetAnalogValue()) > 0.3f)
+		{
+			Set(true);
+		}
+		return false;
+	}
+
+	virtual bool HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override
+	{
+		if (MouseEvent.GetCursorDelta().SizeSquared() > 4.f)
+		{
+			Set(false);
+		}
+		return false;
+	}
+
+	virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override
+	{
+		Set(false);
+		return false;
+	}
+
+	virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication& SlateApp, const FPointerEvent& InWheelEvent, const FPointerEvent* InGestureEvent) override
+	{
+		Set(false);
+		return false;
+	}
+
+private:
+	void Set(bool bGamepad)
+	{
+		if (ALivreurPlayerController* PC = Owner.Get())
+		{
+			PC->SetUsingGamepad(bGamepad);
+		}
+	}
+
+	TWeakObjectPtr<ALivreurPlayerController> Owner;
+};
+
 void ALivreurPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
@@ -179,6 +240,11 @@ void ALivreurPlayerController::BeginPlay()
 		return;
 	}
 	AddInputMapping();
+	if (FSlateApplication::IsInitialized())
+	{
+		DeviceDetector = MakeShared<FLivreurInputDeviceDetector>(this);
+		FSlateApplication::Get().RegisterInputPreProcessor(DeviceDetector);
+	}
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 
@@ -193,6 +259,11 @@ void ALivreurPlayerController::BeginPlay()
 void ALivreurPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClosePauseMenu();
+	if (DeviceDetector.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(DeviceDetector);
+	}
+	DeviceDetector.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -293,32 +364,6 @@ void ALivreurPlayerController::ClientNotify_Implementation(const FString& Messag
 	{
 		LHUD->AddNotification(Message, Color);
 	}
-}
-
-bool ALivreurPlayerController::InputKey(const FInputKeyParams& Params)
-{
-	const FKey& Key = Params.Key;
-	if (Key.IsGamepadKey())
-	{
-		// Les sticks envoient de petites valeurs en permanence : on ne bascule qu'au-delà d'un seuil.
-		if (Key.IsAnalog() ? FMath::Abs(Params.Delta.X) > 0.3 : Params.Event == IE_Pressed)
-		{
-			bUsingGamepad = true;
-		}
-	}
-	else if (Key.IsMouseButton() || !Key.IsAnalog())
-	{
-		if (Params.Event == IE_Pressed)
-		{
-			bUsingGamepad = false;
-		}
-	}
-	else if (FMath::Abs(Params.Delta.X) > 2.0)
-	{
-		// Mouvement franc de la souris.
-		bUsingGamepad = false;
-	}
-	return Super::InputKey(Params);
 }
 
 FString ALivreurPlayerController::AdaptPrompt(const FString& Text) const
