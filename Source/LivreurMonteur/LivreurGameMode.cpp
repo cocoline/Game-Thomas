@@ -18,6 +18,8 @@
 #include "FurnitureActor.h"
 #include "PackagingActor.h"
 #include "PlacementMarker.h"
+#include "UpgradeStation.h"
+#include "LivreurAudio.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 
@@ -50,6 +52,13 @@ ALivreurGameState* ALivreurGameMode::GetLivreurGameState() const
 void ALivreurGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	if (ALivreurGameState* GS = GetLivreurGameState())
+	{
+		if (const ULivreurGameInstance* GI = GetGameInstance<ULivreurGameInstance>())
+		{
+			GS->Difficulty = GI->GetDifficulty();
+		}
+	}
 	SpawnWorld();
 	LoadCareer();
 	RefillContracts();
@@ -66,20 +75,187 @@ void ALivreurGameMode::SpawnWorld()
 	World->SpawnActor<AOrderBoard>(AOrderBoard::StaticClass(), LivreurLayout::BoardTransform(), Params);
 	World->SpawnActor<ADumpster>(ADumpster::StaticClass(), LivreurLayout::DumpsterTransform(), Params);
 
+	// Bornes d'amélioration (outils, camion, dépôt)
+	for (int32 K = 0; K < (int32)EUpgradeKind::Count; ++K)
+	{
+		const FTransform T = LivreurLayout::UpgradeStationTransform((EUpgradeKind)K);
+		if (AUpgradeStation* Station = World->SpawnActorDeferred<AUpgradeStation>(AUpgradeStation::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Station->InitStation((EUpgradeKind)K);
+			Station->FinishSpawning(T);
+		}
+	}
+
+	// Maisons : seules celles des quartiers débloqués existent (la ville s'agrandit avec le niveau).
+	Houses.SetNum(LivreurData::GetHouses().Num());
+	UnlockDistricts(1, false);
+
+	Truck = World->SpawnActor<ADeliveryTruck>(ADeliveryTruck::StaticClass(), LivreurLayout::TruckParking(), Params);
+}
+
+void ALivreurGameMode::UnlockDistricts(int32 NewCount, bool bAnnounce)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	UWorld* World = GetWorld();
 	const TArray<FHouseDef>& Defs = LivreurData::GetHouses();
+	NewCount = FMath::Clamp(NewCount, 1, LivreurProgress::NumDistricts());
 	for (int32 i = 0; i < Defs.Num(); ++i)
 	{
+		if (Defs[i].District >= NewCount || !Houses.IsValidIndex(i) || Houses[i])
+		{
+			continue;
+		}
 		const FTransform T(FRotator(0.f, Defs[i].Yaw, 0.f), Defs[i].Location);
 		AClientHouse* House = World->SpawnActorDeferred<AClientHouse>(AClientHouse::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (House)
 		{
 			House->InitHouse(i);
 			House->FinishSpawning(T);
-			Houses.Add(House);
+			Houses[i] = House;
 		}
 	}
+	if (GS && NewCount > GS->UnlockedDistricts)
+	{
+		const int32 Old = GS->UnlockedDistricts;
+		GS->UnlockedDistricts = NewCount;
+		GS->ForceNetUpdate();
+		if (bAnnounce)
+		{
+			for (int32 D = Old; D < NewCount; ++D)
+			{
+				NotifyAll(FString::Printf(TEXT("La ville s'agrandit : nouveau quartier « %s » ! De nouveaux clients vous attendent."),
+					*LivreurProgress::DistrictName(D)), ColGood);
+			}
+		}
+	}
+}
 
-	Truck = World->SpawnActor<ADeliveryTruck>(ADeliveryTruck::StaticClass(), LivreurLayout::TruckParking(), Params);
+void ALivreurGameMode::RecomputeTeamLevel(bool bAnnounce)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS)
+	{
+		return;
+	}
+	int32 Best = 1;
+	for (APlayerState* PS : GS->PlayerArray)
+	{
+		if (const ALivreurPlayerState* LPS = Cast<ALivreurPlayerState>(PS))
+		{
+			Best = FMath::Max(Best, LPS->Level);
+		}
+	}
+	// Le niveau d'équipe ne redescend pas pendant la partie (si le meilleur joueur s'en va).
+	const int32 Old = GS->TeamLevel;
+	if (Best > Old)
+	{
+		GS->TeamLevel = Best;
+		// Les commandes proposées suivent le nouveau niveau (meubles, taille des commandes)
+		GS->Available.Reset();
+		RefillContracts();
+		GS->ForceNetUpdate();
+		if (bAnnounce)
+		{
+			AnnounceUnlocks(Old, Best);
+		}
+		else if (Old > 1 || Best > 1)
+		{
+			NotifyAll(FString::Printf(TEXT("Niveau d'équipe : %d (catalogue, quartiers et améliorations débloqués en conséquence)."), Best), ColInfo);
+		}
+	}
+	UnlockDistricts(LivreurProgress::DistrictsForLevel(GS->TeamLevel), bAnnounce);
+}
+
+void ALivreurGameMode::AnnounceUnlocks(int32 FromLevel, int32 ToLevel)
+{
+	NotifyAll(FString::Printf(TEXT("L'équipe passe au niveau %d !"), ToLevel), ColGood);
+	TArray<FString> NewFurniture;
+	for (const FFurnitureDef& F : LivreurData::GetFurniture())
+	{
+		if (F.RequiredLevel > FromLevel && F.RequiredLevel <= ToLevel)
+		{
+			NewFurniture.Add(F.Name);
+		}
+	}
+	if (NewFurniture.Num() > 0)
+	{
+		NotifyAll(FString::Printf(TEXT("Nouveau au catalogue : %s"), *FString::Join(NewFurniture, TEXT(", "))), ColInfo);
+	}
+	for (int32 K = 0; K < (int32)EUpgradeKind::Count; ++K)
+	{
+		for (int32 Tier = 1; Tier <= LivreurProgress::NumTiers(); ++Tier)
+		{
+			const int32 Req = LivreurProgress::TierRequiredLevel((EUpgradeKind)K, Tier);
+			if (Req > FromLevel && Req <= ToLevel)
+			{
+				NotifyAll(FString::Printf(TEXT("Amélioration disponible au dépôt : %s niveau %d"), *LivreurProgress::UpgradeName((EUpgradeKind)K), Tier), ColInfo);
+			}
+		}
+	}
+	if (LivreurProgress::MaxItemsForLevel(ToLevel) > LivreurProgress::MaxItemsForLevel(FromLevel))
+	{
+		NotifyAll(FString::Printf(TEXT("Les clients commandent désormais jusqu'à %d meubles à la fois."), LivreurProgress::MaxItemsForLevel(ToLevel)), ColInfo);
+	}
+}
+
+void ALivreurGameMode::AwardExperience(int32 Amount)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS || Amount <= 0)
+	{
+		return;
+	}
+	for (APlayerState* PS : GS->PlayerArray)
+	{
+		ALivreurPlayerState* LPS = Cast<ALivreurPlayerState>(PS);
+		if (!LPS)
+		{
+			continue;
+		}
+		const int32 Gained = LPS->AddXP(Amount);
+		if (ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(LPS->GetOwner()))
+		{
+			PC->ClientProgress(LPS->Level, LPS->XP, Gained, Amount);
+		}
+	}
+	RecomputeTeamLevel(true);
+}
+
+bool ALivreurGameMode::BuyUpgrade(EUpgradeKind Kind, ALivreurCharacter* By)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS)
+	{
+		return false;
+	}
+	const int32 K = (int32)Kind;
+	GS->Upgrades.SetNum((int32)EUpgradeKind::Count);
+	const int32 Next = GS->Upgrades[K] + 1;
+	if (Next > LivreurProgress::NumTiers())
+	{
+		if (By) { By->NotifyOwner(TEXT("Cette amélioration est déjà au maximum."), ColInfo); }
+		return false;
+	}
+	const int32 Req = LivreurProgress::TierRequiredLevel(Kind, Next);
+	const int32 Cost = LivreurProgress::TierCost(Kind, Next);
+	if (GS->TeamLevel < Req)
+	{
+		if (By) { By->NotifyOwner(FString::Printf(TEXT("Niveau d'équipe %d requis pour cette amélioration."), Req), ColWarn); }
+		return false;
+	}
+	if (GS->Money < Cost)
+	{
+		if (By) { By->NotifyOwner(FString::Printf(TEXT("Il manque %s dans la caisse."), *LivreurStatics::FormatMoney(Cost - GS->Money)), ColWarn); }
+		return false;
+	}
+	GS->Money -= Cost;
+	GS->Upgrades[K] = Next;
+	GS->ForceNetUpdate();
+	LivreurAudio::PlayAll(this, ELivreurSound::Upgrade, FVector::ZeroVector, true);
+	NotifyAll(FString::Printf(TEXT("Amélioration achetée par %s : %s niveau %d — %s"),
+		By ? *By->GetDisplayName() : TEXT("l'équipe"), *LivreurProgress::UpgradeName(Kind), Next, *LivreurProgress::TierDescription(Kind, Next)), ColGood);
+	SaveCareer();
+	return true;
 }
 
 void ALivreurGameMode::RestartPlayer(AController* NewPlayer)
@@ -98,6 +274,7 @@ void ALivreurGameMode::PostLogin(APlayerController* NewPlayer)
 	{
 		NotifyAll(TEXT("Un nouveau collègue rejoint l'équipe !"), ColGood);
 	}
+	RecomputeTeamLevel(false);
 }
 
 void ALivreurGameMode::Logout(AController* Exiting)
@@ -153,10 +330,12 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 	ALivreurGameState* GS = GetLivreurGameState();
 	const TArray<FClientDef>& Clients = LivreurData::GetClients();
 	const TArray<FHouseDef>& HouseDefs = LivreurData::GetHouses();
-	const int32 Level = GS ? GS->CompletedContracts : 0;
+	const int32 TeamLevel = GS ? GS->TeamLevel : 1;
+	const ELivreurDifficulty Difficulty = GS ? GS->Difficulty : ELivreurDifficulty::Normal;
+	const int32 Districts = GS ? GS->UnlockedDistricts : 1;
 
-	// Les clients très exigeants n'apparaissent qu'avec un peu d'expérience
-	const int32 MaxDemands = Level < 2 ? 1 : (Level < 5 ? 2 : 5);
+	// Les clients très exigeants n'apparaissent qu'avec le niveau
+	const int32 MaxDemands = LivreurProgress::MaxDemandsForLevel(TeamLevel, Difficulty);
 	int32 ClientIndex = 0;
 	for (int32 Try = 0; Try < 50; ++Try)
 	{
@@ -182,9 +361,13 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 
 	// Maison du bon type, de préférence libre
 	TArray<int32> Candidates;
+	auto IsHouseOpen = [this, &HouseDefs, Districts](int32 i)
+	{
+		return HouseDefs[i].District < Districts && Houses.IsValidIndex(i) && Houses[i] != nullptr;
+	};
 	for (int32 i = 0; i < HouseDefs.Num(); ++i)
 	{
-		if (HouseDefs[i].Kind != Client.Kind) { continue; }
+		if (HouseDefs[i].Kind != Client.Kind || !IsHouseOpen(i)) { continue; }
 		bool bUsed = GS && GS->Active.IsValid() && GS->Active.HouseIndex == i;
 		if (GS)
 		{
@@ -196,7 +379,7 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 	{
 		for (int32 i = 0; i < HouseDefs.Num(); ++i)
 		{
-			if (HouseDefs[i].Kind == Client.Kind && !(GS && GS->Active.IsValid() && GS->Active.HouseIndex == i)) { Candidates.Add(i); }
+			if (HouseDefs[i].Kind == Client.Kind && IsHouseOpen(i) && !(GS && GS->Active.IsValid() && GS->Active.HouseIndex == i)) { Candidates.Add(i); }
 		}
 	}
 
@@ -205,17 +388,31 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 	C.ClientIndex = ClientIndex;
 	C.HouseIndex = Candidates.Num() > 0 ? Candidates[FMath::RandRange(0, Candidates.Num() - 1)] : 0;
 	C.Demands = Client.Demands;
+	if (Difficulty == ELivreurDifficulty::Facile)
+	{
+		C.Demands &= ~LivreurDemand::Ponctuel; // pas de chrono en mode facile
+	}
 
 	// Meubles adaptés au type de client
 	TArray<const FFurnitureDef*> Pool;
 	for (const FFurnitureDef& F : LivreurData::GetFurniture())
 	{
+		if (F.RequiredLevel > TeamLevel)
+		{
+			continue; // meuble pas encore débloqué
+		}
 		if ((Client.Kind == EClientKind::Entreprise && F.bOffice) || (Client.Kind == EClientKind::Particulier && F.bHome))
 		{
 			Pool.Add(&F);
+			// Les meubles qui viennent d'être débloqués sortent plus souvent
+			if (F.RequiredLevel >= TeamLevel - 1 && F.RequiredLevel > 1)
+			{
+				Pool.Add(&F);
+			}
 		}
 	}
-	int32 NumItems = FMath::Clamp(1 + Level / 2 + FMath::RandRange(0, 1), 1, Client.Kind == EClientKind::Entreprise ? 5 : 4);
+	const int32 MaxItems = LivreurProgress::MaxItemsForLevel(TeamLevel);
+	int32 NumItems = FMath::RandRange(FMath::Max(1, MaxItems - 2), MaxItems);
 	if (Client.Kind == EClientKind::Entreprise)
 	{
 		NumItems = FMath::Max(2, NumItems);
@@ -225,7 +422,7 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 	for (int32 i = 0; i < NumItems && Pool.Num() > 0; ++i)
 	{
 		const FFurnitureDef* F = Pool[FMath::RandRange(0, Pool.Num() - 1)];
-		if (Cartons + F->NumCartons > 14)
+		if (Cartons + F->NumCartons > ADeliveryTruck::NumSlots)
 		{
 			break;
 		}
@@ -247,8 +444,8 @@ FLivreurContract ALivreurGameMode::GenerateContract()
 	}
 	const float Distance = FVector::Dist(HouseDefs[C.HouseIndex].Location, LivreurLayout::DepotCenter());
 	C.TimeLimit = 120.f + Distance / 1500.f * 2.f + Cartons * 25.f + PartCount * 7.f;
-	C.TimeLimit = FMath::RoundToFloat(C.TimeLimit / 15.f) * 15.f;
-	C.Reward = FMath::RoundToInt(Price * (1.f + 0.25f * LivreurData::CountDemands(C.Demands)) + 30.f);
+	C.TimeLimit = FMath::RoundToFloat(C.TimeLimit * LivreurProgress::DifficultyTimeFactor(Difficulty) / 15.f) * 15.f; // 0 = sans limite
+	C.Reward = FMath::RoundToInt((Price * (1.f + 0.25f * LivreurData::CountDemands(C.Demands)) + 30.f) * LivreurProgress::DifficultyRewardFactor(Difficulty));
 	return C;
 }
 
@@ -278,7 +475,7 @@ bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
 		if (By) { By->NotifyOwner(TEXT("Une commande est déjà en cours !"), ColWarn); }
 		return false;
 	}
-	if (!GS->Available.IsValidIndex(Index) || !Houses.IsValidIndex(GS->Available[Index].HouseIndex))
+	if (!GS->Available.IsValidIndex(Index) || !Houses.IsValidIndex(GS->Available[Index].HouseIndex) || !Houses[GS->Available[Index].HouseIndex])
 	{
 		return false;
 	}
@@ -295,6 +492,10 @@ bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
 
 	UWorld* World = GetWorld();
 	int32 CartonSlot = 0;
+	int32 AutoLoaded = 0;
+	// Quai de chargement (amélioration du dépôt) : les cartons vont directement dans le camion garé au dépôt.
+	const bool bAutoLoad = LivreurProgress::DepotAutoLoad(GS->GetUpgrade(EUpgradeKind::Depot)) && Truck
+		&& FVector::Dist2D(Truck->GetActorLocation(), LivreurLayout::TruckParking().GetLocation()) < 900.f;
 	for (int32 Item = 0; Item < C.Items.Num(); ++Item)
 	{
 		const FFurnitureDef* Def = LivreurData::FindFurniture(C.Items[Item]);
@@ -314,6 +515,10 @@ bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
 			{
 				Box->InitCarton(C.Id, Def->Id, Item, Carton, Def->NumCartons);
 				Box->FinishSpawning(CartonT);
+				if (bAutoLoad && Truck->HasFreeSlot() && Truck->LoadCargo(Box))
+				{
+					++AutoLoaded;
+				}
 			}
 		}
 	}
@@ -325,7 +530,15 @@ bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
 	const FHouseDef& HouseDef = LivreurData::GetHouses()[C.HouseIndex];
 	NotifyAll(FString::Printf(TEXT("Commande acceptée par %s : %d colis à livrer chez %s, %s."),
 		By ? *By->GetDisplayName() : TEXT("l'équipe"), CartonSlot, Client ? *Client->Name : TEXT("?"), *HouseDef.Address), ColGood);
-	NotifyAll(TEXT("Chargez les cartons de la zone de préparation dans le camion !"), ColInfo);
+	LivreurAudio::PlayAll(this, ELivreurSound::OrderAccepted, FVector::ZeroVector, true);
+	if (AutoLoaded > 0 && AutoLoaded == CartonSlot)
+	{
+		NotifyAll(TEXT("Quai de chargement : tous les cartons sont déjà dans le camion. En route !"), ColGood);
+	}
+	else
+	{
+		NotifyAll(TEXT("Chargez les cartons de la zone de préparation dans le camion !"), ColInfo);
+	}
 	if (Client && C.Demands != 0)
 	{
 		NotifyAll(FString::Printf(TEXT("Client exigeant — %s"), *LivreurData::DescribeDemands(C.Demands)), ColWarn);
@@ -347,7 +560,7 @@ void ALivreurGameMode::AbandonContract(const FString& ByName)
 		ClientSays(Client->AngryQuote);
 	}
 	ClearContractActors(C.Id, true);
-	if (Houses.IsValidIndex(C.HouseIndex))
+	if (Houses.IsValidIndex(C.HouseIndex) && Houses[C.HouseIndex])
 	{
 		Houses[C.HouseIndex]->SetClient(-1);
 	}
@@ -495,6 +708,7 @@ void ALivreurGameMode::UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By)
 		Pack->ContractId = Carton->ContractId;
 	}
 
+	LivreurAudio::PlayAll(this, ELivreurSound::Cutter, T.GetLocation());
 	if (By && Carton->GetDamage() > 25.f)
 	{
 		By->NotifyOwner(TEXT("Aïe... ce carton a bien souffert pendant le trajet."), ColWarn);
@@ -527,6 +741,7 @@ void ALivreurGameMode::OnAssemblyStep(AFurnitureActor* Furniture, ALivreurCharac
 		if (PS) { ++PS->StepsBuilt; }
 		if (Furniture->IsAssembled())
 		{
+			LivreurAudio::PlayAll(this, ELivreurSound::FurnitureDone, Furniture->GetActorLocation());
 			NotifyAll(FString::Printf(TEXT("%s monté par %s ! Portez-le sur son emplacement (contour au sol)."),
 				*Furniture->GetItemName(), By ? *By->GetDisplayName() : TEXT("l'équipe")), ColGood);
 		}
@@ -534,6 +749,7 @@ void ALivreurGameMode::OnAssemblyStep(AFurnitureActor* Furniture, ALivreurCharac
 	}
 
 	if (PS) { ++PS->Mistakes; }
+	LivreurAudio::PlayAll(this, ELivreurSound::StepWrong, Furniture->GetActorLocation());
 	if (By)
 	{
 		By->NotifyOwner(FString::Printf(TEXT("Mauvais outil : le %s ne convient pas ! Relisez bien la notice."),
@@ -585,6 +801,7 @@ void ALivreurGameMode::OnFurnitureDropped(AFurnitureActor* Furniture, ALivreurCh
 		Furniture->PlacementError = 0.f;
 	}
 	Best->SetFilled(true);
+	LivreurAudio::PlayAll(this, ELivreurSound::Placed, Best->GetActorLocation());
 	Furniture->Marker = Best;
 	Furniture->SetItemState(EItemState::Place);
 
@@ -639,6 +856,10 @@ void ALivreurGameMode::Tick(float DeltaSeconds)
 	}
 	const float Elapsed = GS->GetActiveElapsed();
 	const float Limit = GS->Active.TimeLimit;
+	if (Limit <= 0.f)
+	{
+		return; // mode facile : pas de chrono
+	}
 	const bool bStrict = GS->Active.Has(LivreurDemand::Ponctuel);
 	if (!bWarnedHalf && Elapsed > Limit * 0.75f)
 	{
@@ -733,7 +954,9 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 	// Notation
 	float Stars = 5.f;
 	TArray<FString> Lines;
-	const bool bLate = Elapsed > C.TimeLimit;
+	const bool bNoLimit = C.TimeLimit <= 0.f;
+	const bool bLate = !bNoLimit && Elapsed > C.TimeLimit;
+	const float PenaltyFactor = LivreurProgress::DifficultyPenaltyFactor(GS->Difficulty);
 	if (C.Has(LivreurDemand::Ponctuel))
 	{
 		if (bLate) { Stars -= 2.f; Lines.Add(FString::Printf(TEXT("[Ponctuel] En retard de %s : -2"), *LivreurStatics::FormatTime(Elapsed - C.TimeLimit))); }
@@ -746,7 +969,7 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 	}
 	else
 	{
-		Lines.Add(TEXT("Livré dans les temps"));
+		Lines.Add(bNoLimit ? FString(TEXT("Mode facile : pas de délai")) : FString(TEXT("Livré dans les temps")));
 	}
 
 	if (C.Has(LivreurDemand::Soigneux))
@@ -764,7 +987,7 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 	}
 	else if (Mistakes > 0)
 	{
-		const float Penalty = FMath::Min(1.5f, 0.25f * Mistakes);
+		const float Penalty = FMath::Min(1.5f, 0.25f * Mistakes * PenaltyFactor);
 		Stars -= Penalty;
 		Lines.Add(FString::Printf(TEXT("%d erreur(s) d'outil : -%.2f"), Mistakes, Penalty));
 	}
@@ -783,15 +1006,28 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 	}
 	else if (Packaging > 0)
 	{
-		const float Penalty = FMath::Min(1.f, 0.25f * Packaging);
+		const float Penalty = FMath::Min(1.f, 0.25f * Packaging * PenaltyFactor);
 		Stars -= Penalty;
 		Lines.Add(FString::Printf(TEXT("%d tas d'emballages oubliés : -%.2f"), Packaging, Penalty));
 	}
 
 	Stars = FMath::Clamp(Stars, 0.f, 5.f);
-	const int32 Pay = FMath::RoundToInt(C.Reward * FMath::Max(0.2f, Stars / 5.f));
-	const int32 Tip = (Stars >= 4.5f && Elapsed < C.TimeLimit * 0.65f) ? FMath::RoundToInt(C.Reward * 0.15f) : 0;
-	if (Tip > 0) { Lines.Add(TEXT("Livraison éclair : pourboire !")); }
+	const float DepotBonus = LivreurProgress::DepotPayBonus(GS->GetUpgrade(EUpgradeKind::Depot));
+	const int32 Pay = FMath::RoundToInt(C.Reward * FMath::Max(0.2f, Stars / 5.f) * (1.f + DepotBonus));
+	if (DepotBonus > 0.f) { Lines.Add(FString::Printf(TEXT("Prime du dépôt : +%d %%"), FMath::RoundToInt(DepotBonus * 100.f))); }
+	const bool bFast = bNoLimit ? Stars >= 4.75f : (Stars >= 4.5f && Elapsed < C.TimeLimit * 0.65f);
+	const int32 Tip = bFast ? FMath::RoundToInt(C.Reward * 0.15f) : 0;
+	if (Tip > 0) { Lines.Add(bNoLimit ? FString(TEXT("Travail impeccable : pourboire !")) : FString(TEXT("Livraison éclair : pourboire !"))); }
+
+	// Expérience pour toute l'équipe
+	float PartTotal = 0.f;
+	for (const FName& Id : C.Items)
+	{
+		if (const FFurnitureDef* Def = LivreurData::FindFurniture(Id)) { PartTotal += Def->Parts.Num(); }
+	}
+	const int32 XPGain = FMath::RoundToInt((30.f + 12.f * C.Items.Num() + 2.f * PartTotal + 8.f * LivreurData::CountDemands(C.Demands))
+		* (0.3f + 0.7f * Stars / 5.f) * LivreurProgress::DifficultyXPFactor(GS->Difficulty));
+	Lines.Add(FString::Printf(TEXT("Expérience : +%d XP pour chaque livreur"), XPGain));
 
 	GS->Money += Pay + Tip;
 	GS->Reputation = FMath::Clamp(FMath::Lerp(GS->Reputation, Stars, 0.25f), 0.f, 5.f);
@@ -828,6 +1064,8 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 
 	NotifyAll(FString::Printf(TEXT("Livraison terminée : %.1f/5 — %s gagnés. Retour au dépôt pour la prochaine commande !"),
 		Stars, *LivreurStatics::FormatMoney(Pay + Tip)), ColGood);
+	LivreurAudio::PlayAll(this, ELivreurSound::DeliveryDone, FVector::ZeroVector, true);
+	AwardExperience(XPGain);
 	SaveCareer();
 }
 
@@ -843,6 +1081,7 @@ void ALivreurGameMode::LoadCareer()
 	{
 		GI->LoadCareer(GS->Money, GS->Reputation, GS->CompletedContracts);
 		GS->Day = 1 + GS->CompletedContracts / 3;
+		GS->Upgrades = GI->LoadUpgrades();
 	}
 }
 
@@ -853,5 +1092,6 @@ void ALivreurGameMode::SaveCareer()
 	if (GS && GI)
 	{
 		GI->SaveCareer(GS->Money, GS->Reputation, GS->CompletedContracts);
+		GI->SaveUpgrades(GS->Upgrades);
 	}
 }

@@ -6,6 +6,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/Actor.h"
+#include "Engine/Texture.h"
 
 UStaticMesh* LivreurStatics::GetShapeMesh(EShape Shape)
 {
@@ -123,6 +124,58 @@ void LivreurStatics::DisableCollision(UPrimitiveComponent* Comp)
 		Comp->SetGenerateOverlapEvents(false);
 		Comp->SetCanEverAffectNavigation(false);
 	}
+}
+
+UMaterialInterface* LivreurStatics::GetGhostMaterial()
+{
+	static TWeakObjectPtr<UMaterialInterface> Cached;
+	static bool bTried = false;
+	if (!Cached.IsValid() && !bTried)
+	{
+		bTried = true;
+		// Matériau translucide livré avec le moteur (utilisé par les widgets 3D) : paramètres
+		// "TintColorAndOpacity" (couleur + opacité) et "SlateUI" (texture, ici blanche).
+		static const TCHAR* Candidates[] = {
+			TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Translucent.Widget3DPassThrough_Translucent"),
+			TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Translucent_OneSided.Widget3DPassThrough_Translucent_OneSided"),
+		};
+		for (const TCHAR* Path : Candidates)
+		{
+			if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, Path))
+			{
+				Cached = M;
+				break;
+			}
+		}
+	}
+	return Cached.Get();
+}
+
+bool LivreurStatics::ApplyGhost(UPrimitiveComponent* Comp, const FLinearColor& Color, float Opacity)
+{
+	UMaterialInterface* Ghost = GetGhostMaterial();
+	if (!Comp || !Ghost)
+	{
+		return false;
+	}
+	static TWeakObjectPtr<UTexture> White;
+	if (!White.IsValid())
+	{
+		White = LoadObject<UTexture>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+	}
+	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Ghost, Comp);
+	if (White.IsValid())
+	{
+		MID->SetTextureParameterValue(TEXT("SlateUI"), White.Get());
+	}
+	MID->SetScalarParameterValue(TEXT("OpacityFromTexture"), 1.f);
+	// Matériau non éclairé : on éclaircit légèrement pour garder un rendu lisible.
+	const FLinearColor Tint = FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.15f);
+	MID->SetVectorParameterValue(TEXT("TintColorAndOpacity"), FLinearColor(Tint.R, Tint.G, Tint.B, Opacity));
+	MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(Tint.R, Tint.G, Tint.B, Opacity));
+	Comp->SetMaterial(0, MID);
+	Comp->SetCastShadow(false);
+	return true;
 }
 
 FString LivreurStatics::FormatTime(float Seconds)

@@ -1,5 +1,6 @@
 ﻿#include "LivreurGameState.h"
 #include "LivreurHUD.h"
+#include "LivreurAudio.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/World.h"
@@ -7,6 +8,17 @@
 ALivreurGameState::ALivreurGameState()
 {
 	SetNetUpdateFrequency(10.f);
+	Upgrades.Init(0, (int32)EUpgradeKind::Count);
+}
+
+int32 ALivreurGameState::GetUpgrade(EUpgradeKind Kind) const
+{
+	return Upgrades.IsValidIndex((int32)Kind) ? Upgrades[(int32)Kind] : 0;
+}
+
+void ALivreurGameState::MulticastSound_Implementation(ELivreurSound Sound, FVector_NetQuantize Location, bool b2D)
+{
+	LivreurAudio::Play(this, Sound, Location, b2D);
 }
 
 void ALivreurGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -19,6 +31,10 @@ void ALivreurGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(ALivreurGameState, Available);
 	DOREPLIFETIME(ALivreurGameState, Active);
 	DOREPLIFETIME(ALivreurGameState, LastSummary);
+	DOREPLIFETIME(ALivreurGameState, Difficulty);
+	DOREPLIFETIME(ALivreurGameState, TeamLevel);
+	DOREPLIFETIME(ALivreurGameState, UnlockedDistricts);
+	DOREPLIFETIME(ALivreurGameState, Upgrades);
 }
 
 void ALivreurGameState::MulticastNotify_Implementation(const FString& Message, FLinearColor Color)

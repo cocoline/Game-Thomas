@@ -8,6 +8,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Text/STextBlock.h"
+#include "LivreurAudio.h"
 
 /** Petits utilitaires de style partagés par les menus Slate (aucun asset requis). */
 namespace LivreurUI
@@ -31,7 +32,7 @@ namespace LivreurUI
 	 * Bouton de menu. Il est surligné quand il a le focus, ce qui permet de naviguer à la manette
 	 * (stick / croix pour se déplacer, A / Croix pour valider). OutButton reçoit le bouton (pour le focus).
 	 */
-	inline TSharedRef<SWidget> MakeMenuButton(const FString& Label, TFunction<void()> OnClick, bool bPrimary,
+	inline TSharedRef<SWidget> MakeMenuButtonAttr(const TAttribute<FText>& Label, TFunction<void()> OnClick, bool bPrimary,
 		float Height, int32 FontSize, TSharedPtr<SButton>* OutButton = nullptr)
 	{
 		const FLinearColor BaseColor = bPrimary ? Accent() : FLinearColor(0.25f, 0.28f, 0.35f);
@@ -52,12 +53,13 @@ namespace LivreurUI
 				})
 				.OnClicked_Lambda([OnClick]()
 				{
+					LivreurAudio::PlayUI(ELivreurSound::Click);
 					OnClick();
 					return FReply::Handled();
 				})
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(Label))
+					.Text(Label)
 					.Font(Font(FontSize, true))
 					.ColorAndOpacity(FLinearColor::White)
 				]
@@ -68,5 +70,26 @@ namespace LivreurUI
 			*OutButton = Button;
 		}
 		return Result;
+	}
+
+	inline TSharedRef<SWidget> MakeMenuButton(const FString& Label, TFunction<void()> OnClick, bool bPrimary,
+		float Height, int32 FontSize, TSharedPtr<SButton>* OutButton = nullptr)
+	{
+		return MakeMenuButtonAttr(TAttribute<FText>(FText::FromString(Label)), MoveTemp(OnClick), bPrimary, Height, FontSize, OutButton);
+	}
+
+	/** Bouton dont le texte change (ex. "Musique : 60 %"). */
+	inline TSharedRef<SWidget> MakeDynamicButton(TFunction<FString()> GetLabel, TFunction<void()> OnClick, bool bPrimary,
+		float Height, int32 FontSize, TSharedPtr<SButton>* OutButton = nullptr)
+	{
+		return MakeMenuButtonAttr(TAttribute<FText>::CreateLambda([GetLabel]() { return FText::FromString(GetLabel()); }),
+			MoveTemp(OnClick), bPrimary, Height, FontSize, OutButton);
+	}
+
+	/** Volume suivant : 0, 20, 40... 100 %, puis retour à 0. */
+	inline float NextVolume(float V)
+	{
+		const int32 Step = FMath::RoundToInt(V * 5.f) + 1;
+		return Step > 5 ? 0.f : Step / 5.f;
 	}
 }

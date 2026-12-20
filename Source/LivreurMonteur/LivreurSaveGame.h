@@ -19,4 +19,16 @@ public:
 	UPROPERTY() int32 CompletedContracts = 0;
 	UPROPERTY() FString LastServerName;
 	UPROPERTY() FString LastJoinAddress;
+
+	// Progression du personnage (propre à chaque joueur)
+	UPROPERTY() int32 PlayerLevel = 1;
+	UPROPERTY() int32 PlayerXP = 0;
+
+	// Entreprise de l'hôte : paliers d'amélioration (outils, camion, dépôt)
+	UPROPERTY() TArray<int32> Upgrades;
+
+	// Réglages
+	UPROPERTY() uint8 Difficulty = 1;
+	UPROPERTY() float MusicVolume = 0.6f;
+	UPROPERTY() float SfxVolume = 1.f;
 };

@@ -1,4 +1,6 @@
 ﻿#include "LivreurCharacter.h"
+#include "LivreurAudio.h"
+#include "LivreurGameState.h"
 #include "LivreurPlayerController.h"
 #include "LivreurPlayerState.h"
 #include "LivreurInteractable.h"
@@ -279,15 +281,40 @@ void ALivreurCharacter::UpdateUseHold(float DeltaSeconds)
 	{
 		UseTarget = Target;
 		UseElapsed = 0.f;
+		ToolSoundTimer = 0.f;
 	}
-	UseDuration = Duration;
+	UseDuration = Duration * GetToolTimeFactor();
 	UseElapsed += DeltaSeconds;
+
+	// Bruit de l'outil pendant l'action (entendu par le joueur local)
+	ToolSoundTimer -= DeltaSeconds;
+	if (UseElapsed > 0.f && ToolSoundTimer <= 0.f)
+	{
+		ELivreurSound Sound = ELivreurSound::Hands;
+		float Period = 0.35f;
+		switch (CurrentTool)
+		{
+		case ELivreurTool::Cutter:    Sound = ELivreurSound::Cutter; Period = 0.45f; break;
+		case ELivreurTool::Tournevis: Sound = ELivreurSound::Screw; Period = 0.5f; break;
+		case ELivreurTool::CleAllen:  Sound = ELivreurSound::Allen; Period = 0.5f; break;
+		case ELivreurTool::Marteau:   Sound = ELivreurSound::Hammer; Period = 0.45f; break;
+		default: break;
+		}
+		ToolSoundTimer = Period;
+		LivreurAudio::Play(this, Sound, Target->GetActorLocation(), false, 0.7f, FMath::FRandRange(0.95f, 1.05f));
+	}
 	if (UseElapsed >= UseDuration)
 	{
 		ServerUse(Target, CurrentTool);
 		// Petite pause pour laisser le serveur répondre avant d'enchaîner l'étape suivante.
 		UseElapsed = -0.35f;
 	}
+}
+
+float ALivreurCharacter::GetToolTimeFactor() const
+{
+	const ALivreurGameState* GS = GetWorld() ? GetWorld()->GetGameState<ALivreurGameState>() : nullptr;
+	return GS ? LivreurProgress::ToolTimeFactor(GS->GetUpgrade(EUpgradeKind::Outils)) : 1.f;
 }
 
 float ALivreurCharacter::GetHoldProgress() const
@@ -616,6 +643,17 @@ void ALivreurCharacter::OnRep_Tool()
 void ALivreurCharacter::OnRep_Carried()
 {
 	UseElapsed = 0.f;
+	// Transparence de l'objet porté (joueur local uniquement)
+	ACarryableActor* Old = LastCarriedVisual.Get();
+	LastCarriedVisual = Carried.Get();
+	if (Old && Old != Carried)
+	{
+		Old->RefreshCarryVisual();
+	}
+	if (Carried)
+	{
+		Carried->RefreshCarryVisual();
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -756,6 +794,7 @@ void ALivreurCharacter::Server_PickUp(ACarryableActor* Item)
 	Item->SetActorRelativeRotation(FRotator::ZeroRotator);
 	Carried = Item;
 	OnRep_Carried();
+	LivreurAudio::PlayAll(this, ELivreurSound::PickUp, Item->GetActorLocation());
 }
 
 ACarryableActor* ALivreurCharacter::Server_ReleaseCarried()
@@ -806,6 +845,7 @@ void ALivreurCharacter::Server_DropCarried()
 	Server_ReleaseCarried();
 	Item->SetActorLocationAndRotation(FVector(Target.X, Target.Y, FloorZ), FRotator(0.f, GetActorRotation().Yaw + Item->PlaceYaw, 0.f));
 	Item->SetItemState(EItemState::Libre);
+	LivreurAudio::PlayAll(this, ELivreurSound::Drop, Item->GetActorLocation());
 	Item->OnDropped(this);
 }
 
@@ -835,6 +875,7 @@ void ALivreurCharacter::Server_LeaveTruck()
 		return;
 	}
 	const int32 OldSeat = Seat.Seat;
+	LivreurAudio::PlayAll(this, ELivreurSound::Door, GetActorLocation());
 	Truck->OnSeatLeft(this, OldSeat);
 	const FVector ExitLocation = Truck->GetExitLocation(OldSeat);
 	const FRotator ExitRotation(0.f, Truck->GetActorRotation().Yaw, 0.f);

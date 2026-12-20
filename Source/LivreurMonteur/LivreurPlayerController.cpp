@@ -6,6 +6,8 @@
 #include "LivreurGameInstance.h"
 #include "LivreurGameMode.h"
 #include "LivreurHUD.h"
+#include "LivreurAudio.h"
+#include "LivreurData.h"
 #include "SLivreurPauseMenu.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -251,7 +253,12 @@ void ALivreurPlayerController::BeginPlay()
 	if (ULivreurGameInstance* GI = GetGameInstance<ULivreurGameInstance>())
 	{
 		ServerSetAppearance(GI->GetAppearance());
+		ServerSetProgress(GI->GetPlayerLevel(), GI->GetPlayerXP());
 	}
+	// Musique d'ambiance (générée par code)
+	Music = NewObject<ULivreurLoopSound>(this);
+	Music->RegisterComponent();
+	Music->Start(&LivreurAudio::GetMusic(0), true, true, 0.5f);
 	// L'aide des commandes s'affiche au début puis se replie (F1 / H pour la rouvrir).
 	GetWorldTimerManager().SetTimer(HelpTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { bShowHelp = false; }), 25.f, false);
 }
@@ -355,6 +362,37 @@ void ALivreurPlayerController::ServerResetTruck_Implementation()
 	if (ALivreurGameMode* GM = GetWorld()->GetAuthGameMode<ALivreurGameMode>())
 	{
 		GM->ResetTruck();
+	}
+}
+
+void ALivreurPlayerController::ServerSetProgress_Implementation(int32 Level, int32 XP)
+{
+	ALivreurPlayerState* PS = GetPlayerState<ALivreurPlayerState>();
+	if (!PS || PS->bProgressReceived)
+	{
+		return;
+	}
+	PS->SetProgress(Level, XP);
+	if (ALivreurGameMode* GM = GetWorld()->GetAuthGameMode<ALivreurGameMode>())
+	{
+		GM->RecomputeTeamLevel(false);
+	}
+}
+
+void ALivreurPlayerController::ClientProgress_Implementation(int32 Level, int32 XP, int32 LevelsGained, int32 XPGained)
+{
+	if (ULivreurGameInstance* GI = GetGameInstance<ULivreurGameInstance>())
+	{
+		GI->SetPlayerProgress(Level, XP);
+	}
+	if (LevelsGained > 0)
+	{
+		LivreurAudio::Play(this, ELivreurSound::LevelUp, FVector::ZeroVector, true);
+		ClientNotify_Implementation(FString::Printf(TEXT("NIVEAU %d ! Votre livreur progresse."), Level), FLinearColor(1.f, 0.85f, 0.2f));
+	}
+	else if (XPGained > 0)
+	{
+		ClientNotify_Implementation(FString::Printf(TEXT("+%d XP (%d / %d)"), XPGained, XP, LivreurProgress::XPToNext(Level)), FLinearColor(0.6f, 0.85f, 1.f));
 	}
 }
 

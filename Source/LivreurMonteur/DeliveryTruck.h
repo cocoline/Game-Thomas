@@ -10,6 +10,7 @@ class UStaticMeshComponent;
 class UTextRenderComponent;
 class ALivreurCharacter;
 class ACarryableActor;
+class ULivreurLoopSound;
 
 /**
  * Camion de livraison à conduite arcade.
@@ -90,6 +91,12 @@ protected:
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> LogoL;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> LogoR;
+	UPROPERTY(Transient) TObjectPtr<ULivreurLoopSound> EngineSound;
+
+	/** Facteur de vitesse donné par l'amélioration du camion. */
+	float GetSpeedUpgradeFactor() const;
+	void UpdateEngineSound(float DeltaSeconds);
+	float EngineVolume = 0.f;
 
 	UPROPERTY(Replicated) TObjectPtr<ALivreurCharacter> Driver;
 	UPROPERTY(Replicated) TObjectPtr<ALivreurCharacter> Passenger;

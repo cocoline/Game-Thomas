@@ -45,6 +45,22 @@ public:
 	void SaveCareer(int32 Money, float Reputation, int32 Completed);
 	void ResetCareer();
 
+	// Progression du personnage
+	int32 GetPlayerLevel() const;
+	int32 GetPlayerXP() const;
+	void SetPlayerProgress(int32 Level, int32 XP);
+
+	// Améliorations de l'entreprise (hôte)
+	TArray<int32> LoadUpgrades() const;
+	void SaveUpgrades(const TArray<int32>& Upgrades);
+
+	// Réglages
+	ELivreurDifficulty GetDifficulty() const;
+	void SetDifficulty(ELivreurDifficulty Difficulty);
+	float GetMusicVolume() const;
+	float GetSfxVolume() const;
+	void SetVolumes(float Music, float Sfx);
+
 	FString GetLastServerName() const;
 	FString GetLastJoinAddress() const;
 

@@ -23,12 +23,13 @@ class LIVREURMONTEUR_API ALivreurWorldBuilder : public AActor
 public:
 	ALivreurWorldBuilder();
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 protected:
 	void BuildGround();
-	void BuildRoads();
+	/** Routes, trottoirs, marquages, lampadaires et panneaux d'un quartier. */
+	void BuildDistrict(int32 District);
 	void BuildVegetation();
-	void BuildStreetProps();
 	UInstancedStaticMeshComponent* MakeInstanced(EShape Shape, const FLinearColor& Color, bool bCollision);
 	bool IsFreeSpot(const FVector2D& P, float Margin) const;
 
@@ -37,4 +38,6 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkyAtmosphereComponent> Atmosphere;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UExponentialHeightFogComponent> Fog;
+
+	int32 BuiltDistricts = 0;
 };

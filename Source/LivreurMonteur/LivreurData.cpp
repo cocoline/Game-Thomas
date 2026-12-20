@@ -179,9 +179,61 @@ namespace
 			List.Add(D);
 		}
 
+		// ---- Meubles débloqués plus tard ----
+		{
+			FFurnitureDef D; D.Id = TEXT("commode"); D.Name = TEXT("Commode TIROIR-CAISSE"); D.CartonSize = ECartonSize::Moyen; D.NumCartons = 2; D.Price = 190; D.SpeedFactor = 0.7f;
+			D.Parts.Add(MakePartDef(TEXT("le flanc gauche"), S::Cube, FVector(0, -48, 45), FVector(45, 3, 90), BoisFonce, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le flanc droit"), S::Cube, FVector(0, 48, 45), FVector(45, 3, 90), BoisFonce, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le socle"), S::Cube, FVector(0, 0, 4), FVector(45, 93, 8), BoisFonce, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le dessus"), S::Cube, FVector(0, 0, 91), FVector(48, 100, 3), BoisClair, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le panneau arrière"), S::Cube, FVector(-22, 0, 47), FVector(1, 93, 84), Blanc, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("le tiroir 1"), S::Cube, FVector(2, 0, 20), FVector(42, 90, 24), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le tiroir 2"), S::Cube, FVector(2, 0, 46), FVector(42, 90, 24), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le tiroir 3"), S::Cube, FVector(2, 0, 72), FVector(42, 90, 24), BoisClair, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("les boutons"), S::Cube, FVector(24, 0, 46), FVector(3, 10, 56), Metal, T::Tournevis));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("angle"); D.Name = TEXT("Poste de travail ANGLE DROIT"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 340; D.SpeedFactor = 0.5f; D.bHome = false; D.bOffice = true;
+			D.Parts.Add(MakePartDef(TEXT("le pied gauche"), S::Cube, FVector(0, -88, 36), FVector(60, 4, 72), Metal, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied central"), S::Cube, FVector(0, 30, 36), FVector(60, 4, 72), Metal, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le pied du retour"), S::Cube, FVector(78, 70, 36), FVector(4, 40, 72), Metal, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le plateau principal"), S::Cube, FVector(0, -28, 74), FVector(70, 124, 3), Blanc, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le plateau du retour"), S::Cube, FVector(40, 60, 74), FVector(150, 56, 3), Blanc, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le voile de fond"), S::Cube, FVector(-30, -28, 50), FVector(3, 110, 36), Blanc, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("le passe-câbles"), S::Cylindre, FVector(-15, -60, 76), FVector(8, 8, 2), Noir, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("l'écran"), S::Cube, FVector(-20, -28, 100), FVector(4, 60, 36), Noir, T::Mains));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("superpose"); D.Name = TEXT("Lits superposés DODO DUO"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 3; D.Price = 420; D.SpeedFactor = 0.45f;
+			D.Parts.Add(MakePartDef(TEXT("le montant avant gauche"), S::Cube, FVector(95, -48, 85), FVector(6, 6, 170), BoisClair, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le montant avant droit"), S::Cube, FVector(95, 48, 85), FVector(6, 6, 170), BoisClair, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le montant arrière gauche"), S::Cube, FVector(-95, -48, 85), FVector(6, 6, 170), BoisClair, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le montant arrière droit"), S::Cube, FVector(-95, 48, 85), FVector(6, 6, 170), BoisClair, T::CleAllen));
+			D.Parts.Add(MakePartDef(TEXT("le cadre du bas"), S::Cube, FVector(0, 0, 25), FVector(190, 96, 10), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le cadre du haut"), S::Cube, FVector(0, 0, 120), FVector(190, 96, 10), BoisClair, T::Tournevis));
+			D.Parts.Add(MakePartDef(TEXT("le matelas du bas"), S::Cube, FVector(0, 0, 38), FVector(185, 90, 16), Matelas, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("le matelas du haut"), S::Cube, FVector(0, 0, 133), FVector(185, 90, 16), Matelas, T::Mains));
+			D.Parts.Add(MakePartDef(TEXT("la barrière"), S::Cube, FVector(0, 48, 150), FVector(150, 3, 22), BoisClair, T::Marteau));
+			D.Parts.Add(MakePartDef(TEXT("l'échelle"), S::Cube, FVector(60, -52, 75), FVector(30, 3, 150), BoisFonce, T::Marteau));
+			List.Add(D);
+		}
+
+		// Niveau d'équipe à partir duquel chaque meuble apparaît dans les commandes
+		const TPair<const TCHAR*, int32> Levels[] = {
+			{ TEXT("chaise"), 1 }, { TEXT("tablebasse"), 1 }, { TEXT("lampadaire"), 1 }, { TEXT("caisson"), 1 },
+			{ TEXT("table"), 2 }, { TEXT("bureau"), 2 }, { TEXT("fauteuilbureau"), 3 }, { TEXT("biblio"), 4 },
+			{ TEXT("lit"), 4 }, { TEXT("commode"), 5 }, { TEXT("canape"), 6 }, { TEXT("reunion"), 7 },
+			{ TEXT("armoire"), 8 }, { TEXT("angle"), 9 }, { TEXT("superpose"), 10 },
+		};
 		for (FFurnitureDef& D : List)
 		{
 			ComputeBounds(D);
+			for (const TPair<const TCHAR*, int32>& L : Levels)
+			{
+				if (D.Id == FName(L.Key)) { D.RequiredLevel = L.Value; }
+			}
 		}
 		return List;
 	}
@@ -339,7 +391,8 @@ namespace
 	TArray<FHouseDef> BuildHouses()
 	{
 		TArray<FHouseDef> L;
-		auto H = [&L](float X, float Y, float Yaw, EClientKind Kind, float Depth, float Width, FLinearColor Wall, FLinearColor Roof, const TCHAR* Address)
+		int32 District = 0;
+		auto H = [&L, &District](float X, float Y, float Yaw, EClientKind Kind, float Depth, float Width, FLinearColor Wall, FLinearColor Roof, const TCHAR* Address)
 		{
 			FHouseDef D;
 			D.Location = FVector(X, Y, 0.f);
@@ -350,6 +403,7 @@ namespace
 			D.WallColor = Wall;
 			D.RoofColor = Roof;
 			D.Address = Address;
+			D.District = District;
 			L.Add(D);
 		};
 		const EClientKind Part = EClientKind::Particulier;
@@ -363,6 +417,26 @@ namespace
 		H(15500.f, 2600.f, -90.f, Ent, 1400.f, 1800.f, SRGB(180, 186, 196), SRGB(50, 54, 60), TEXT("1 avenue de la Clé Allen"));
 		H(15500.f, -2700.f, 90.f, Ent, 1400.f, 1800.f, SRGB(160, 176, 190), SRGB(40, 44, 52), TEXT("2 avenue de la Clé Allen"));
 		H(13700.f, -6000.f, 180.f, Ent, 1400.f, 1800.f, SRGB(200, 190, 170), SRGB(60, 50, 40), TEXT("14 boulevard du Carton"));
+
+		// Quartier 1 : Quartier des Vis (au nord-ouest)
+		District = 1;
+		H(1500.f, 11400.f, -90.f, Part, 1000.f, 1200.f, SRGB(250, 222, 180), SRGB(140, 50, 40), TEXT("2 rue des Vis"));
+		H(5000.f, 11400.f, -90.f, Part, 1000.f, 1200.f, SRGB(206, 230, 214), SRGB(60, 80, 70), TEXT("6 rue des Vis"));
+		H(8500.f, 11400.f, -90.f, Part, 1000.f, 1200.f, SRGB(236, 214, 236), SRGB(100, 60, 90), TEXT("10 rue des Vis"));
+		H(2500.f, 6600.f, 90.f, Part, 1000.f, 1200.f, SRGB(255, 240, 200), SRGB(160, 90, 40), TEXT("3 rue des Vis"));
+		H(6800.f, 6600.f, 90.f, Ent, 1400.f, 1800.f, SRGB(190, 200, 214), SRGB(50, 60, 80), TEXT("9 rue des Vis"));
+
+		// Quartier 2 : Zone d'activités du Boulon (au sud-est)
+		District = 2;
+		H(14500.f, -11400.f, 90.f, Ent, 1400.f, 1800.f, SRGB(170, 180, 170), SRGB(40, 60, 45), TEXT("3 zone du Boulon"));
+		H(18500.f, -11400.f, 90.f, Ent, 1400.f, 1800.f, SRGB(210, 200, 180), SRGB(80, 60, 40), TEXT("7 zone du Boulon"));
+		H(17500.f, -6600.f, -90.f, Part, 1000.f, 1200.f, SRGB(244, 230, 210), SRGB(120, 40, 40), TEXT("8 zone du Boulon"));
+
+		// Quartier 3 : Les Hauts de Charnière (au nord-est)
+		District = 3;
+		H(14500.f, 11400.f, -90.f, Part, 1000.f, 1200.f, SRGB(230, 240, 250), SRGB(40, 70, 120), TEXT("4 les Hauts de Charnière"));
+		H(18200.f, 11400.f, -90.f, Ent, 1400.f, 1800.f, SRGB(220, 210, 230), SRGB(70, 50, 90), TEXT("8 les Hauts de Charnière"));
+		H(17000.f, 6600.f, 90.f, Part, 1000.f, 1200.f, SRGB(250, 230, 190), SRGB(150, 100, 30), TEXT("5 les Hauts de Charnière"));
 		return L;
 	}
 }
@@ -623,3 +697,193 @@ FTransform LivreurLayout::MenuCameraTransform()
 	return FTransform((LookAt - CamLoc).Rotation(), CamLoc);
 }
 FTransform LivreurLayout::MenuTruckTransform() { return FTransform(FRotator(0.f, 70.f, 0.f), FVector(-650.f, -1600.f, 150.f)); }
+
+FTransform LivreurLayout::UpgradeStationTransform(EUpgradeKind Kind)
+{
+	// Le long du mur est du dépôt, tournées vers l'intérieur.
+	const float Y = -2150.f - (float)(int32)Kind * 520.f;
+	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(1480.f, Y, 0.f));
+}
+
+float LivreurLayout::RoadWidth() { return 1200.f; }
+
+const TArray<FLivreurRoad>& LivreurLayout::GetRoads()
+{
+	static const TArray<FLivreurRoad> Roads = []()
+	{
+		TArray<FLivreurRoad> L;
+		auto R = [&L](float AX, float AY, float BX, float BY, int32 District, const TCHAR* Name)
+		{
+			FLivreurRoad Road;
+			Road.A = FVector2D(AX, AY);
+			Road.B = FVector2D(BX, BY);
+			Road.District = District;
+			Road.Name = Name;
+			L.Add(Road);
+		};
+		R(-4000.f, 0.f, 21000.f, 0.f, 0, TEXT("Rue du Tournevis"));
+		R(11500.f, -9500.f, 11500.f, 9500.f, 0, TEXT("Allée des Chevilles"));
+		R(-2000.f, 9000.f, 11500.f, 9000.f, 1, TEXT("Rue des Vis"));
+		R(11500.f, -9000.f, 21000.f, -9000.f, 2, TEXT("Zone du Boulon"));
+		R(11500.f, 9000.f, 21000.f, 9000.f, 3, TEXT("Les Hauts de Charnière"));
+		return L;
+	}();
+	return Roads;
+}
+
+// ---------------------------------------------------------------------------
+// Progression
+// ---------------------------------------------------------------------------
+
+int32 LivreurProgress::MaxLevel() { return 20; }
+int32 LivreurProgress::XPToNext(int32 Level) { return 100 + FMath::Max(0, Level - 1) * 70; }
+
+int32 LivreurProgress::NumDistricts() { return 4; }
+int32 LivreurProgress::DistrictUnlockLevel(int32 District)
+{
+	static const int32 Levels[] = { 1, 3, 6, 9 };
+	return Levels[FMath::Clamp(District, 0, 3)];
+}
+int32 LivreurProgress::DistrictsForLevel(int32 Level)
+{
+	int32 N = 0;
+	for (int32 D = 0; D < NumDistricts(); ++D)
+	{
+		if (Level >= DistrictUnlockLevel(D)) { N = D + 1; }
+	}
+	return FMath::Max(1, N);
+}
+FString LivreurProgress::DistrictName(int32 District)
+{
+	static const TCHAR* Names[] = { TEXT("Centre-ville"), TEXT("Quartier des Vis"), TEXT("Zone d'activités du Boulon"), TEXT("Les Hauts de Charnière") };
+	return Names[FMath::Clamp(District, 0, 3)];
+}
+
+int32 LivreurProgress::MaxItemsForLevel(int32 Level)
+{
+	return FMath::Clamp(1 + (Level + 1) / 2, 1, 7);
+}
+
+int32 LivreurProgress::MaxDemandsForLevel(int32 Level, ELivreurDifficulty Difficulty)
+{
+	int32 Max = Level < 2 ? 1 : (Level < 4 ? 2 : (Level < 7 ? 3 : 5));
+	if (Difficulty == ELivreurDifficulty::Facile) { Max = FMath::Min(Max, 2); }
+	if (Difficulty == ELivreurDifficulty::Difficile) { Max = FMath::Min(5, Max + 1); }
+	return Max;
+}
+
+int32 LivreurProgress::NumTiers() { return 3; }
+
+FString LivreurProgress::UpgradeName(EUpgradeKind Kind)
+{
+	switch (Kind)
+	{
+	case EUpgradeKind::Outils: return TEXT("Outils");
+	case EUpgradeKind::Camion: return TEXT("Camion");
+	default:                   return TEXT("Dépôt");
+	}
+}
+
+FString LivreurProgress::TierDescription(EUpgradeKind Kind, int32 Tier)
+{
+	switch (Kind)
+	{
+	case EUpgradeKind::Outils:
+		if (Tier == 1) return TEXT("Outils pro : montage et déballage 20 % plus rapides");
+		if (Tier == 2) return TEXT("Visseuse sans fil : montage 35 % plus rapide");
+		return TEXT("Mallette de compétition : montage 2 fois plus rapide");
+	case EUpgradeKind::Camion:
+		if (Tier == 1) return TEXT("Moteur gonflé (+10 % de vitesse), suspensions (-25 % de chocs)");
+		if (Tier == 2) return TEXT("Turbo (+20 % de vitesse), sangles (-50 % de chocs)");
+		return TEXT("Camion neuf (+30 % de vitesse), caisse suspendue (-70 % de chocs)");
+	default:
+		if (Tier == 1) return TEXT("Service client : +10 % sur chaque paiement");
+		if (Tier == 2) return TEXT("Quai de chargement : les cartons sont chargés tout seuls dans le camion garé au dépôt");
+		return TEXT("Franchise nationale : +25 % sur les paiements, recyclage à 15 €");
+	}
+}
+
+int32 LivreurProgress::TierRequiredLevel(EUpgradeKind Kind, int32 Tier)
+{
+	static const int32 Tools[] = { 2, 5, 8 };
+	static const int32 Truck[] = { 3, 6, 10 };
+	static const int32 Depot[] = { 2, 4, 7 };
+	const int32 I = FMath::Clamp(Tier - 1, 0, 2);
+	return Kind == EUpgradeKind::Outils ? Tools[I] : (Kind == EUpgradeKind::Camion ? Truck[I] : Depot[I]);
+}
+
+int32 LivreurProgress::TierCost(EUpgradeKind Kind, int32 Tier)
+{
+	static const int32 Tools[] = { 300, 900, 1800 };
+	static const int32 Truck[] = { 600, 1400, 2800 };
+	static const int32 Depot[] = { 400, 1000, 2200 };
+	const int32 I = FMath::Clamp(Tier - 1, 0, 2);
+	return Kind == EUpgradeKind::Outils ? Tools[I] : (Kind == EUpgradeKind::Camion ? Truck[I] : Depot[I]);
+}
+
+float LivreurProgress::ToolTimeFactor(int32 ToolTier)
+{
+	static const float F[] = { 1.f, 0.8f, 0.65f, 0.5f };
+	return F[FMath::Clamp(ToolTier, 0, 3)];
+}
+float LivreurProgress::TruckSpeedFactor(int32 TruckTier)
+{
+	static const float F[] = { 1.f, 1.1f, 1.2f, 1.3f };
+	return F[FMath::Clamp(TruckTier, 0, 3)];
+}
+float LivreurProgress::TruckDamageFactor(int32 TruckTier)
+{
+	static const float F[] = { 1.f, 0.75f, 0.5f, 0.3f };
+	return F[FMath::Clamp(TruckTier, 0, 3)];
+}
+float LivreurProgress::DepotPayBonus(int32 DepotTier)
+{
+	static const float F[] = { 0.f, 0.1f, 0.1f, 0.25f };
+	return F[FMath::Clamp(DepotTier, 0, 3)];
+}
+bool LivreurProgress::DepotAutoLoad(int32 DepotTier) { return DepotTier >= 2; }
+int32 LivreurProgress::RecycleValue(int32 DepotTier) { return DepotTier >= 3 ? 15 : 5; }
+
+FString LivreurProgress::DifficultyName(ELivreurDifficulty D)
+{
+	switch (D)
+	{
+	case ELivreurDifficulty::Facile:    return TEXT("Facile");
+	case ELivreurDifficulty::Difficile: return TEXT("Difficile");
+	default:                            return TEXT("Normal");
+	}
+}
+
+FString LivreurProgress::DifficultyDescription(ELivreurDifficulty D)
+{
+	switch (D)
+	{
+	case ELivreurDifficulty::Facile:
+		return TEXT("Pas de limite de temps, chocs du camion divisés par deux, clients plus indulgents (erreurs moins pénalisées). Paiements -15 %.");
+	case ELivreurDifficulty::Difficile:
+		return TEXT("Délais réduits de 25 %, chocs 50 % plus violents, erreurs plus pénalisées et clients plus exigeants. Paiements +30 %, expérience +40 %.");
+	default:
+		return TEXT("L'expérience prévue : délais normaux, clients exigeants qui arrivent petit à petit.");
+	}
+}
+
+float LivreurProgress::DifficultyTimeFactor(ELivreurDifficulty D)
+{
+	return D == ELivreurDifficulty::Facile ? 0.f : (D == ELivreurDifficulty::Difficile ? 0.75f : 1.f);
+}
+float LivreurProgress::DifficultyRewardFactor(ELivreurDifficulty D)
+{
+	return D == ELivreurDifficulty::Facile ? 0.85f : (D == ELivreurDifficulty::Difficile ? 1.3f : 1.f);
+}
+float LivreurProgress::DifficultyXPFactor(ELivreurDifficulty D)
+{
+	return D == ELivreurDifficulty::Difficile ? 1.4f : 1.f;
+}
+float LivreurProgress::DifficultyDamageFactor(ELivreurDifficulty D)
+{
+	return D == ELivreurDifficulty::Facile ? 0.5f : (D == ELivreurDifficulty::Difficile ? 1.5f : 1.f);
+}
+float LivreurProgress::DifficultyPenaltyFactor(ELivreurDifficulty D)
+{
+	return D == ELivreurDifficulty::Facile ? 0.5f : (D == ELivreurDifficulty::Difficile ? 1.5f : 1.f);
+}

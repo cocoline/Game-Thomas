@@ -49,6 +49,51 @@ enum class EShape : uint8
 	Cone
 };
 
+/** Difficulté choisie par l'hôte au lancement de la partie. */
+UENUM(BlueprintType)
+enum class ELivreurDifficulty : uint8
+{
+	Facile,
+	Normal,
+	Difficile
+};
+
+/** Améliorations de l'entreprise (débloquées par le niveau, achetées au dépôt). */
+UENUM(BlueprintType)
+enum class EUpgradeKind : uint8
+{
+	Outils,
+	Camion,
+	Depot,
+	Count UMETA(Hidden)
+};
+
+/** Effets sonores (générés par code, voir LivreurAudio). */
+UENUM(BlueprintType)
+enum class ELivreurSound : uint8
+{
+	Click,
+	PickUp,
+	Drop,
+	Load,
+	Cutter,
+	Screw,
+	Allen,
+	Hammer,
+	Hands,
+	StepWrong,
+	FurnitureDone,
+	Placed,
+	OrderAccepted,
+	DeliveryDone,
+	LevelUp,
+	Upgrade,
+	Crash,
+	Recycle,
+	Door,
+	Count UMETA(Hidden)
+};
+
 /** Exigences possibles d'un client (masque de bits). */
 namespace LivreurDemand
 {

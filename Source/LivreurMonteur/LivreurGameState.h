@@ -24,9 +24,24 @@ public:
 	UPROPERTY(Replicated) FLivreurContract Active;
 	UPROPERTY(Replicated) FLivreurSummary LastSummary;
 
+	/** Difficulté choisie par l'hôte. */
+	UPROPERTY(Replicated) ELivreurDifficulty Difficulty = ELivreurDifficulty::Normal;
+	/** Niveau le plus élevé parmi les joueurs connectés : débloque meubles, quartiers et améliorations. */
+	UPROPERTY(Replicated) int32 TeamLevel = 1;
+	/** Nombre de quartiers construits (la ville s'agrandit avec le niveau). */
+	UPROPERTY(Replicated) int32 UnlockedDistricts = 1;
+	/** Palier de chaque amélioration (0 à 3), indexé par EUpgradeKind. */
+	UPROPERTY(Replicated) TArray<int32> Upgrades;
+
+	int32 GetUpgrade(EUpgradeKind Kind) const;
+
 	/** Message affiché chez tous les joueurs. */
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastNotify(const FString& Message, FLinearColor Color);
+
+	/** Effet sonore joué chez tous les joueurs. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastSound(ELivreurSound Sound, FVector_NetQuantize Location, bool b2D);
 
 	float GetActiveElapsed() const;
 };

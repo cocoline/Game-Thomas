@@ -37,6 +37,10 @@ protected:
 	void DrawSummary(ALivreurGameState* GS);
 	void DrawDriving(ALivreurCharacter* Char);
 	void DrawHelp();
+	void DrawGPS(ALivreurGameState* GS, ALivreurCharacter* Char);
+
+	/** Objectif actuel (dépôt, cartons à charger, client). */
+	FVector GetObjective(ALivreurGameState* GS, FString& OutLabel) const;
 
 	void Text(const FString& Str, float X, float Y, const FLinearColor& Color, UFont* Font, float Scale = 1.f, bool bCenter = false);
 	void Panel(float X, float Y, float W, float H, const FLinearColor& Color = FLinearColor(0.f, 0.f, 0.f, 0.55f));
@@ -46,4 +50,8 @@ protected:
 	float SummaryShownAt = -100.f;
 	float StartTime = 0.f;
 	float UI = 1.f;
+
+	// GPS
+	TArray<FVector2D> GpsPath;
+	float GpsTimer = 0.f;
 };

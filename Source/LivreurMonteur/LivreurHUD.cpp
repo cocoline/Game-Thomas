@@ -1,6 +1,7 @@
 ﻿#include "LivreurHUD.h"
 #include "LivreurCharacter.h"
 #include "LivreurGameState.h"
+#include "LivreurPlayerState.h"
 #include "LivreurPlayerController.h"
 #include "LivreurData.h"
 #include "LivreurStatics.h"
@@ -15,6 +16,7 @@
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
+#include "LivreurGPS.h"
 
 namespace
 {
@@ -85,6 +87,7 @@ void ALivreurHUD::DrawHUD()
 	DrawStatus(GS);
 	DrawContract(GS);
 	DrawCompass(GS, Char);
+	DrawGPS(GS, Char);
 	DrawNotifications();
 	if (Char)
 	{
@@ -177,11 +180,26 @@ void ALivreurHUD::DrawStatus(ALivreurGameState* GS)
 	}
 	UFont* Large = GEngine->GetLargeFont();
 	UFont* Medium = GEngine->GetMediumFont();
+	UFont* Small = GEngine->GetSmallFont();
 	const float X = 24.f * UI, Y = 20.f * UI;
-	Panel(X - 10.f * UI, Y - 8.f * UI, 330.f * UI, 108.f * UI);
+	Panel(X - 10.f * UI, Y - 8.f * UI, 360.f * UI, 170.f * UI);
 	Text(TEXT("MEUBL'EXPRESS"), X, Y, HudOrange, Large, 0.9f);
 	Text(FString::Printf(TEXT("Caisse : %s"), *LivreurStatics::FormatMoney(GS->Money)), X, Y + 36.f * UI, FLinearColor::White, Medium, 1.f);
 	Text(FString::Printf(TEXT("Réputation : %.1f / 5    Jour %d"), GS->Reputation, GS->Day), X, Y + 62.f * UI, HudSoft, Medium, 1.f);
+
+	// Niveau du livreur local + barre d'expérience
+	const ALivreurPlayerState* PS = PlayerOwner ? PlayerOwner->GetPlayerState<ALivreurPlayerState>() : nullptr;
+	const int32 Level = PS ? PS->Level : 1;
+	const int32 Need = LivreurProgress::XPToNext(Level);
+	const bool bMax = Level >= LivreurProgress::MaxLevel();
+	Text(bMax ? FString::Printf(TEXT("Niveau %d (max)"), Level)
+		: FString::Printf(TEXT("Niveau %d — %d / %d XP"), Level, PS ? PS->XP : 0, Need), X, Y + 88.f * UI, FLinearColor(1.f, 0.85f, 0.3f), Medium, 1.f);
+	const float BarW = 330.f * UI, BarH = 8.f * UI, BarY = Y + 114.f * UI;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X, BarY, BarW, BarH);
+	DrawRect(FLinearColor(1.f, 0.8f, 0.2f), X, BarY, BarW * (bMax ? 1.f : FMath::Clamp((PS ? PS->XP : 0) / (float)Need, 0.f, 1.f)), BarH);
+	Text(FString::Printf(TEXT("Équipe niv. %d — %d quartier(s) — Difficulté : %s"), GS->TeamLevel,
+		GS->UnlockedDistricts, *LivreurProgress::DifficultyName(GS->Difficulty)),
+		X, Y + 128.f * UI, HudSoft, Small, 1.f);
 }
 
 void ALivreurHUD::DrawContract(ALivreurGameState* GS)
@@ -262,9 +280,16 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 	Text(FString::Printf(TEXT("Exigences : %s"), *LivreurData::DescribeDemands(C.Demands)), TX, TY, C.Demands ? FLinearColor(1.f, 0.75f, 0.4f) : HudSoft, Small, 1.f);
 	TY += LineH;
 	const float Elapsed = GS->GetActiveElapsed();
-	const bool bLate = Elapsed > C.TimeLimit;
-	Text(FString::Printf(TEXT("Temps : %s / %s%s"), *LivreurStatics::FormatTime(Elapsed), *LivreurStatics::FormatTime(C.TimeLimit), bLate ? TEXT("  EN RETARD !") : TEXT("")),
-		TX, TY, bLate ? HudBad : (Elapsed > C.TimeLimit * 0.75f ? HudOrange : FLinearColor::White), Small, 1.f);
+	if (C.TimeLimit <= 0.f)
+	{
+		Text(FString::Printf(TEXT("Temps : %s (sans limite)"), *LivreurStatics::FormatTime(Elapsed)), TX, TY, FLinearColor::White, Small, 1.f);
+	}
+	else
+	{
+		const bool bLate = Elapsed > C.TimeLimit;
+		Text(FString::Printf(TEXT("Temps : %s / %s%s"), *LivreurStatics::FormatTime(Elapsed), *LivreurStatics::FormatTime(C.TimeLimit), bLate ? TEXT("  EN RETARD !") : TEXT("")),
+			TX, TY, bLate ? HudBad : (Elapsed > C.TimeLimit * 0.75f ? HudOrange : FLinearColor::White), Small, 1.f);
+	}
 	TY += LineH;
 	Text(FString::Printf(TEXT("Paiement prévu : %s"), *LivreurStatics::FormatMoney(C.Reward)), TX, TY, HudSoft, Small, 1.f);
 	TY += LineH + 4.f * UI;
@@ -281,35 +306,8 @@ void ALivreurHUD::DrawCompass(ALivreurGameState* GS, ALivreurCharacter* Char)
 	{
 		return;
 	}
-	FVector Target = LivreurLayout::BoardTransform().GetLocation();
-	FString Label = TEXT("Dépôt : choisir une commande");
-	if (GS->Active.IsValid())
-	{
-		int32 AtDepot = 0;
-		for (TActorIterator<ACartonActor> It(GetWorld()); It; ++It)
-		{
-			if (It->ContractId == GS->Active.Id && It->GetItemState() == EItemState::Libre && LivreurLayout::IsNearDepot(It->GetActorLocation()))
-			{
-				++AtDepot;
-			}
-		}
-		AClientHouse* House = nullptr;
-		for (TActorIterator<AClientHouse> It(GetWorld()); It; ++It)
-		{
-			if (It->GetHouseIndex() == GS->Active.HouseIndex) { House = *It; break; }
-		}
-		if (AtDepot > 0)
-		{
-			Target = LivreurLayout::DepotDeliveryPoint();
-			Label = FString::Printf(TEXT("Dépôt : %d carton(s) à charger"), AtDepot);
-		}
-		else if (House)
-		{
-			const FClientDef* Client = LivreurData::GetClient(GS->Active.ClientIndex);
-			Target = House->GetDeliveryPoint();
-			Label = FString::Printf(TEXT("Chez %s"), Client ? *Client->Name : TEXT("le client"));
-		}
-	}
+	FString Label;
+	const FVector Target = GetObjective(GS, Label);
 
 	const FVector CamLoc = PlayerOwner->PlayerCameraManager->GetCameraLocation();
 	const float CamYaw = PlayerOwner->PlayerCameraManager->GetCameraRotation().Yaw;
@@ -425,7 +423,7 @@ void ALivreurHUD::DrawDriving(ALivreurCharacter* Char)
 	}
 	UFont* Large = GEngine->GetLargeFont();
 	UFont* Small = GEngine->GetSmallFont();
-	const float X = Canvas->ClipX - 260.f * UI;
+	const float X = Canvas->ClipX - 620.f * UI;
 	const float Y = Canvas->ClipY - 140.f * UI;
 	Panel(X, Y, 240.f * UI, 110.f * UI);
 	Text(FString::Printf(TEXT("%d km/h"), FMath::RoundToInt(Truck->GetSpeedKmh())), X + 120.f * UI, Y + 10.f * UI, FLinearColor::White, Large, 1.2f, true);
@@ -476,10 +474,221 @@ void ALivreurHUD::DrawHelp()
 	UFont* Small = GEngine->GetSmallFont();
 	const int32 N = Lines.Num();
 	const float X = 24.f * UI;
-	const float Y = 140.f * UI;
+	const float Y = 205.f * UI;
 	Panel(X - 10.f * UI, Y - 8.f * UI, 520.f * UI, (N * 21.f + 14.f) * UI);
 	for (int32 i = 0; i < N; ++i)
 	{
 		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? HudOrange : (i >= FirstToolLine ? FLinearColor(1.f, 0.85f, 0.5f) : HudSoft), Small, 1.f);
 	}
+}
+
+FVector ALivreurHUD::GetObjective(ALivreurGameState* GS, FString& OutLabel) const
+{
+	FVector Target = LivreurLayout::BoardTransform().GetLocation();
+	OutLabel = TEXT("Dépôt : choisir une commande");
+	if (GS->Active.IsValid())
+	{
+		int32 AtDepot = 0;
+		for (TActorIterator<ACartonActor> It(GetWorld()); It; ++It)
+		{
+			if (It->ContractId == GS->Active.Id && It->GetItemState() == EItemState::Libre && LivreurLayout::IsNearDepot(It->GetActorLocation()))
+			{
+				++AtDepot;
+			}
+		}
+		AClientHouse* House = nullptr;
+		for (TActorIterator<AClientHouse> It(GetWorld()); It; ++It)
+		{
+			if (It->GetHouseIndex() == GS->Active.HouseIndex) { House = *It; break; }
+		}
+		if (AtDepot > 0)
+		{
+			Target = LivreurLayout::DepotDeliveryPoint();
+			OutLabel = FString::Printf(TEXT("Dépôt : %d carton(s) à charger"), AtDepot);
+		}
+		else if (House)
+		{
+			const FClientDef* Client = LivreurData::GetClient(GS->Active.ClientIndex);
+			Target = House->GetDeliveryPoint();
+			OutLabel = FString::Printf(TEXT("Chez %s"), Client ? *Client->Name : TEXT("le client"));
+		}
+	}
+
+	return Target;
+}
+
+namespace
+{
+	/** Découpe le segment [A,B] au rectangle (Liang-Barsky). Retourne false s'il est entièrement dehors. */
+	bool HudClip(FVector2D& A, FVector2D& B, const FVector2D& Min, const FVector2D& Max)
+	{
+		float T0 = 0.f, T1 = 1.f;
+		const FVector2D D = B - A;
+		const float P[4] = { -(float)D.X, (float)D.X, -(float)D.Y, (float)D.Y };
+		const float Q[4] = { (float)(A.X - Min.X), (float)(Max.X - A.X), (float)(A.Y - Min.Y), (float)(Max.Y - A.Y) };
+		for (int32 i = 0; i < 4; ++i)
+		{
+			if (FMath::IsNearlyZero(P[i]))
+			{
+				if (Q[i] < 0.f) { return false; }
+				continue;
+			}
+			const float T = Q[i] / P[i];
+			if (P[i] < 0.f) { T0 = FMath::Max(T0, T); }
+			else { T1 = FMath::Min(T1, T); }
+			if (T0 > T1) { return false; }
+		}
+		const FVector2D A0 = A;
+		A = A0 + D * T0;
+		B = A0 + D * T1;
+		return true;
+	}
+}
+
+void ALivreurHUD::DrawGPS(ALivreurGameState* GS, ALivreurCharacter* Char)
+{
+	if (!GS || !Char || !PlayerOwner || !PlayerOwner->PlayerCameraManager)
+	{
+		return;
+	}
+	const float Size = 300.f * UI;
+	const FVector2D Min(Canvas->ClipX - Size - 20.f * UI, Canvas->ClipY - Size - 20.f * UI);
+	const FVector2D Max = Min + FVector2D(Size, Size);
+	const FVector2D Center = (Min + Max) * 0.5f;
+	const float MinX = (float)Min.X, MinY = (float)Min.Y, MaxX = (float)Max.X, MaxY = (float)Max.Y;
+
+	ADeliveryTruck* Truck = Char->GetSeatedTruck();
+	const FVector Origin3 = Truck ? Truck->GetActorLocation() : Char->GetActorLocation();
+	const FVector2D Origin(Origin3.X, Origin3.Y);
+	const float Yaw = FMath::DegreesToRadians(PlayerOwner->PlayerCameraManager->GetCameraRotation().Yaw);
+	const FVector2D Fwd(FMath::Cos(Yaw), FMath::Sin(Yaw));
+	const FVector2D Right(-FMath::Sin(Yaw), FMath::Cos(Yaw));
+	const float RadiusCm = Truck ? 26000.f : 13000.f;
+	const float Scale = (Size * 0.5f) / RadiusCm;
+	auto ToMap = [&](const FVector2D& P)
+	{
+		const FVector2D Rel = P - Origin;
+		return Center + FVector2D(FVector2D::DotProduct(Rel, Right), -FVector2D::DotProduct(Rel, Fwd)) * Scale;
+	};
+	auto MapLine = [&](const FVector2D& A, const FVector2D& B, const FLinearColor& Color, float Thickness)
+	{
+		FVector2D SA = ToMap(A), SB = ToMap(B);
+		if (HudClip(SA, SB, Min, Max))
+		{
+			DrawLine((float)SA.X, (float)SA.Y, (float)SB.X, (float)SB.Y, Color, Thickness);
+		}
+	};
+	auto MapDot = [&](const FVector2D& P, float R, const FLinearColor& Color)
+	{
+		const FVector2D S = ToMap(P);
+		const float SX = (float)S.X, SY = (float)S.Y;
+		if (SX > MinX + R && SX < MaxX - R && SY > MinY + R && SY < MaxY - R)
+		{
+			DrawRect(Color, SX - R, SY - R, R * 2.f, R * 2.f);
+		}
+	};
+
+	// Itinéraire (recalculé 4 fois par seconde)
+	FString Label;
+	const FVector Target = GetObjective(GS, Label);
+	GpsTimer -= GetWorld()->GetDeltaSeconds();
+	if (GpsTimer <= 0.f || GpsPath.Num() == 0)
+	{
+		GpsTimer = 0.25f;
+		LivreurGPS::ComputeRoute(Origin, FVector2D(Target.X, Target.Y), GS->UnlockedDistricts, GpsPath);
+	}
+	else if (GpsPath.Num() > 0)
+	{
+		GpsPath[0] = Origin;
+	}
+
+	// Fond et routes
+	Panel(MinX - 4.f * UI, MinY - 4.f * UI, Size + 8.f * UI, Size + 8.f * UI, FLinearColor(0.f, 0.f, 0.f, 0.6f));
+	DrawRect(FLinearColor(0.16f, 0.26f, 0.14f, 0.85f), MinX, MinY, Size, Size);
+	const float RoadPx = FMath::Max(3.f, LivreurLayout::RoadWidth() * Scale);
+	for (const FLivreurRoad& R : LivreurLayout::GetRoads())
+	{
+		if (R.District < GS->UnlockedDistricts)
+		{
+			MapLine(R.A, R.B, FLinearColor(0.55f, 0.55f, 0.58f), RoadPx);
+		}
+	}
+	// Dépôt, maisons, client
+	const FVector Depot = LivreurLayout::DepotCenter();
+	{
+		const FVector2D C(Depot.X, Depot.Y);
+		const FVector2D H(1600.f, 1000.f);
+		MapLine(C + FVector2D(-H.X, -H.Y), C + FVector2D(H.X, -H.Y), FLinearColor(0.3f, 0.6f, 1.f), 3.f);
+		MapLine(C + FVector2D(H.X, -H.Y), C + FVector2D(H.X, H.Y), FLinearColor(0.3f, 0.6f, 1.f), 3.f);
+		MapLine(C + FVector2D(H.X, H.Y), C + FVector2D(-H.X, H.Y), FLinearColor(0.3f, 0.6f, 1.f), 3.f);
+		MapLine(C + FVector2D(-H.X, H.Y), C + FVector2D(-H.X, -H.Y), FLinearColor(0.3f, 0.6f, 1.f), 3.f);
+	}
+	const TArray<FHouseDef>& HouseDefs = LivreurData::GetHouses();
+	for (int32 i = 0; i < HouseDefs.Num(); ++i)
+	{
+		if (HouseDefs[i].District >= GS->UnlockedDistricts) { continue; }
+		const bool bActive = GS->Active.IsValid() && GS->Active.HouseIndex == i;
+		MapDot(FVector2D(HouseDefs[i].Location), (bActive ? 7.f : 4.f) * UI,
+			bActive ? HudOrange : (HouseDefs[i].Kind == EClientKind::Entreprise ? FLinearColor(0.7f, 0.75f, 0.9f) : FLinearColor(0.95f, 0.9f, 0.8f)));
+	}
+	// Camion (quand on est à pied) et collègues
+	if (!Truck)
+	{
+		for (TActorIterator<ADeliveryTruck> It(GetWorld()); It; ++It)
+		{
+			MapDot(FVector2D(It->GetActorLocation()), 5.f * UI, FLinearColor(1.f, 0.6f, 0.1f));
+		}
+	}
+	for (TActorIterator<ALivreurCharacter> It(GetWorld()); It; ++It)
+	{
+		if (*It != Char && !It->GetSeatedTruck())
+		{
+			MapDot(FVector2D(It->GetActorLocation()), 3.5f * UI, FLinearColor(0.3f, 1.f, 0.4f));
+		}
+	}
+	// Tracé de l'itinéraire
+	for (int32 i = 1; i < GpsPath.Num(); ++i)
+	{
+		MapLine(GpsPath[i - 1], GpsPath[i], FLinearColor(0.1f, 0.85f, 1.f), FMath::Max(3.f, 5.f * UI));
+	}
+	// Destination (collée au bord si elle est hors de la carte)
+	const FVector2D Dest = ToMap(FVector2D(Target.X, Target.Y));
+	const float DX = FMath::Clamp((float)Dest.X, MinX + 8.f * UI, MaxX - 8.f * UI);
+	const float DY = FMath::Clamp((float)Dest.Y, MinY + 8.f * UI, MaxY - 8.f * UI);
+	DrawRect(FLinearColor::White, DX - 8.f * UI, DY - 8.f * UI, 16.f * UI, 16.f * UI);
+	DrawRect(FLinearColor(1.f, 0.25f, 0.2f), DX - 6.f * UI, DY - 6.f * UI, 12.f * UI, 12.f * UI);
+	// Flèche du joueur (la carte tourne avec lui : il regarde toujours vers le haut)
+	const FVector2D Tip = Center + FVector2D(0.f, -12.f * UI);
+	const FVector2D L = Center + FVector2D(-8.f * UI, 9.f * UI);
+	const FVector2D Rt = Center + FVector2D(8.f * UI, 9.f * UI);
+	for (const TPair<FVector2D, FVector2D>& E : { TPair<FVector2D, FVector2D>(Tip, L), TPair<FVector2D, FVector2D>(L, Rt), TPair<FVector2D, FVector2D>(Rt, Tip) })
+	{
+		DrawLine((float)E.Key.X, (float)E.Key.Y, (float)E.Value.X, (float)E.Value.Y, FLinearColor::White, 3.f);
+	}
+
+	// Consigne de navigation
+	float TurnDist = 0.f, Total = 0.f;
+	const LivreurGPS::ETurn Turn = LivreurGPS::NextManeuver(GpsPath, TurnDist, Total);
+	FString Instruction;
+	switch (Turn)
+	{
+	case LivreurGPS::ETurn::Left:
+		Instruction = FString::Printf(TEXT("Dans %d m, tournez à gauche"), FMath::RoundToInt(TurnDist));
+		break;
+	case LivreurGPS::ETurn::Right:
+		Instruction = FString::Printf(TEXT("Dans %d m, tournez à droite"), FMath::RoundToInt(TurnDist));
+		break;
+	case LivreurGPS::ETurn::Arrived:
+		Instruction = TEXT("Vous êtes arrivé !");
+		break;
+	default:
+		Instruction = FString::Printf(TEXT("Continuez tout droit sur %d m"), FMath::RoundToInt(TurnDist));
+		break;
+	}
+	UFont* Medium = GEngine->GetMediumFont();
+	UFont* Small = GEngine->GetSmallFont();
+	const float PanelH = 52.f * UI;
+	Panel(MinX - 4.f * UI, MinY - PanelH - 8.f * UI, Size + 8.f * UI, PanelH, FLinearColor(0.f, 0.f, 0.f, 0.7f));
+	Text(FString::Printf(TEXT("GPS — %s"), *Instruction), MinX + 6.f * UI, MinY - PanelH - 4.f * UI, FLinearColor(0.4f, 0.9f, 1.f), Medium, 0.85f);
+	Text(FString::Printf(TEXT("%s — %d m"), *Label, FMath::RoundToInt(Total)), MinX + 6.f * UI, MinY - PanelH + 22.f * UI, HudSoft, Small, 1.f);
 }

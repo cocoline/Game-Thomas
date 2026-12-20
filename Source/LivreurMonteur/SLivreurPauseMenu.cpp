@@ -2,6 +2,7 @@
 #include "LivreurUIStyle.h"
 #include "LivreurPlayerController.h"
 #include "LivreurGameInstance.h"
+#include "LivreurAudio.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -94,6 +95,34 @@ void SLivreurPauseMenu::Construct(const FArguments& InArgs)
 								PC->ClosePauseMenu();
 							}
 						}, false)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						LivreurUI::MakeDynamicButton([]() { return FString::Printf(TEXT("Musique : %d %%"), FMath::RoundToInt(LivreurAudio::GetMusicVolume() * 100.f)); },
+						[this]()
+						{
+							if (ALivreurPlayerController* PC = OwnerPC.Get())
+							{
+								if (ULivreurGameInstance* GI = PC->GetGameInstance<ULivreurGameInstance>())
+								{
+									GI->SetVolumes(LivreurUI::NextVolume(LivreurAudio::GetMusicVolume()), LivreurAudio::GetSfxVolume());
+								}
+							}
+						}, false, 48.f, 15)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						LivreurUI::MakeDynamicButton([]() { return FString::Printf(TEXT("Effets sonores : %d %%"), FMath::RoundToInt(LivreurAudio::GetSfxVolume() * 100.f)); },
+						[this]()
+						{
+							if (ALivreurPlayerController* PC = OwnerPC.Get())
+							{
+								if (ULivreurGameInstance* GI = PC->GetGameInstance<ULivreurGameInstance>())
+								{
+									GI->SetVolumes(LivreurAudio::GetMusicVolume(), LivreurUI::NextVolume(LivreurAudio::GetSfxVolume()));
+								}
+							}
+						}, false, 48.f, 15)
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[

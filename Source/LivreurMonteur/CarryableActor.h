@@ -8,6 +8,8 @@
 
 class ALivreurCharacter;
 class ADeliveryTruck;
+class UStaticMeshComponent;
+class UMaterialInterface;
 
 /**
  * Base de tout objet que l'on peut porter : cartons, meubles montés, emballages.
@@ -42,8 +44,11 @@ public:
 	virtual FText GetInteractText(const ALivreurCharacter* By, const UPrimitiveComponent* Comp) const override;
 	virtual void Interact(ALivreurCharacter* By, UPrimitiveComponent* Comp) override;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing = OnRep_Carrier)
 	TObjectPtr<ALivreurCharacter> Carrier;
+
+	/** Rend l'objet semi-transparent quand c'est le joueur local qui le porte (pour voir où le poser). */
+	void RefreshCarryVisual();
 
 	UPROPERTY(Replicated)
 	TObjectPtr<ADeliveryTruck> InTruck;
@@ -58,6 +63,15 @@ public:
 protected:
 	UFUNCTION()
 	void OnRep_ItemState();
+
+	UFUNCTION()
+	void OnRep_Carrier();
+
+	bool IsCarriedByLocalPlayer() const;
+
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> GhostComps;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> GhostSavedMaterials;
+	bool bGhosted = false;
 
 	/** Recalcule la collision de tous les composants selon l'état. */
 	void ApplyStateCollision();

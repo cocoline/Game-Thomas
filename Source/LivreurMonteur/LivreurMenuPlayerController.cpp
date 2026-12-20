@@ -1,6 +1,7 @@
 ﻿#include "LivreurMenuPlayerController.h"
 #include "LivreurMannequin.h"
 #include "SLivreurMainMenu.h"
+#include "LivreurAudio.h"
 #include "Camera/CameraActor.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameViewportClient.h"
@@ -13,6 +14,9 @@ void ALivreurMenuPlayerController::BeginPlay()
 	if (IsLocalController())
 	{
 		TryShowMenu();
+		Music = NewObject<ULivreurLoopSound>(this);
+		Music->RegisterComponent();
+		Music->Start(&LivreurAudio::GetMusic(1), true, true, 0.55f);
 	}
 }
 

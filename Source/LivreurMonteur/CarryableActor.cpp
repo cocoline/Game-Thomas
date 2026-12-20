@@ -2,6 +2,11 @@
 #include "LivreurCharacter.h"
 #include "Net/UnrealNetwork.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/PlayerController.h"
+#include "LivreurStatics.h"
+#include "Engine/World.h"
 
 ACarryableActor::ACarryableActor()
 {
@@ -29,6 +34,7 @@ void ACarryableActor::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplyStateCollision();
+	RefreshCarryVisual();
 }
 
 bool ACarryableActor::CanPickUp(const ALivreurCharacter* By) const
@@ -40,12 +46,88 @@ void ACarryableActor::SetItemState(EItemState NewState)
 {
 	ItemState = NewState;
 	ApplyStateCollision();
+	RefreshCarryVisual();
 	ForceNetUpdate();
 }
 
 void ACarryableActor::OnRep_ItemState()
 {
 	ApplyStateCollision();
+	RefreshCarryVisual();
+}
+
+void ACarryableActor::OnRep_Carrier()
+{
+	RefreshCarryVisual();
+}
+
+bool ACarryableActor::IsCarriedByLocalPlayer() const
+{
+	if (ItemState != EItemState::Porte)
+	{
+		return false;
+	}
+	if (Carrier && Carrier->IsLocallyControlled())
+	{
+		return true;
+	}
+	// Le porteur peut être répliqué après l'état de l'objet : on regarde aussi le personnage local.
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const ALivreurCharacter* Local = PC ? Cast<ALivreurCharacter>(PC->GetPawn()) : nullptr;
+	return Local && Local->IsLocallyControlled() && Local->GetCarried() == this;
+}
+
+void ACarryableActor::RefreshCarryVisual()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const bool bWantGhost = IsCarriedByLocalPlayer();
+	if (bWantGhost == bGhosted)
+	{
+		return;
+	}
+	if (bWantGhost)
+	{
+		GhostComps.Reset();
+		GhostSavedMaterials.Reset();
+		TArray<UStaticMeshComponent*> Meshes;
+		GetComponents<UStaticMeshComponent>(Meshes);
+		for (UStaticMeshComponent* Mesh : Meshes)
+		{
+			if (!Mesh || !Mesh->IsVisible())
+			{
+				continue;
+			}
+			UMaterialInterface* Original = Mesh->GetMaterial(0);
+			FLinearColor Color(0.8f, 0.8f, 0.8f);
+			if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Original))
+			{
+				Color = MID->K2_GetVectorParameterValue(TEXT("Color"));
+			}
+			if (LivreurStatics::ApplyGhost(Mesh, Color, 0.42f))
+			{
+				GhostComps.Add(Mesh);
+				GhostSavedMaterials.Add(Original);
+			}
+		}
+		bGhosted = GhostComps.Num() > 0;
+	}
+	else
+	{
+		for (int32 i = 0; i < GhostComps.Num(); ++i)
+		{
+			if (UStaticMeshComponent* Mesh = GhostComps[i])
+			{
+				Mesh->SetMaterial(0, GhostSavedMaterials[i]);
+				Mesh->SetCastShadow(true);
+			}
+		}
+		GhostComps.Reset();
+		GhostSavedMaterials.Reset();
+		bGhosted = false;
+	}
 }
 
 void ACarryableActor::ApplyStateCollision()

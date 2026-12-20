@@ -2,6 +2,7 @@
 #include "LivreurMonteur.h"
 #include "LivreurSaveGame.h"
 #include "LivreurData.h"
+#include "LivreurAudio.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSessionSettings.h"
 #include "Kismet/GameplayStatics.h"
@@ -36,6 +37,7 @@ void ULivreurGameInstance::Init()
 		Appearance.ShirtColor = LivreurData::SRGB(230, 110, 20);
 		Appearance.Name = FString::Printf(TEXT("Livreur%03d"), Stream.RandRange(1, 999));
 	}
+	LivreurAudio::SetVolumes(S->MusicVolume, S->SfxVolume);
 	if (GEngine)
 	{
 		GEngine->OnNetworkFailure().AddUObject(this, &ULivreurGameInstance::HandleNetworkFailure);
@@ -100,7 +102,75 @@ void ULivreurGameInstance::SaveCareer(int32 Money, float Reputation, int32 Compl
 
 void ULivreurGameInstance::ResetCareer()
 {
+	SaveUpgrades(TArray<int32>());
 	SaveCareer(0, 3.f, 0);
+}
+
+int32 ULivreurGameInstance::GetPlayerLevel() const
+{
+	return FMath::Clamp(const_cast<ULivreurGameInstance*>(this)->GetOrCreateSave()->PlayerLevel, 1, LivreurProgress::MaxLevel());
+}
+
+int32 ULivreurGameInstance::GetPlayerXP() const
+{
+	return FMath::Max(0, const_cast<ULivreurGameInstance*>(this)->GetOrCreateSave()->PlayerXP);
+}
+
+void ULivreurGameInstance::SetPlayerProgress(int32 Level, int32 XP)
+{
+	ULivreurSaveGame* S = GetOrCreateSave();
+	S->PlayerLevel = Level;
+	S->PlayerXP = XP;
+	UGameplayStatics::SaveGameToSlot(S, ProfileSlot, 0);
+}
+
+TArray<int32> ULivreurGameInstance::LoadUpgrades() const
+{
+	TArray<int32> Out = const_cast<ULivreurGameInstance*>(this)->GetOrCreateSave()->Upgrades;
+	Out.SetNum((int32)EUpgradeKind::Count);
+	for (int32& V : Out)
+	{
+		V = FMath::Clamp(V, 0, LivreurProgress::NumTiers());
+	}
+	return Out;
+}
+
+void ULivreurGameInstance::SaveUpgrades(const TArray<int32>& Upgrades)
+{
+	ULivreurSaveGame* S = GetOrCreateSave();
+	S->Upgrades = Upgrades;
+	UGameplayStatics::SaveGameToSlot(S, ProfileSlot, 0);
+}
+
+ELivreurDifficulty ULivreurGameInstance::GetDifficulty() const
+{
+	return (ELivreurDifficulty)FMath::Clamp((int32)const_cast<ULivreurGameInstance*>(this)->GetOrCreateSave()->Difficulty, 0, 2);
+}
+
+void ULivreurGameInstance::SetDifficulty(ELivreurDifficulty Difficulty)
+{
+	ULivreurSaveGame* S = GetOrCreateSave();
+	S->Difficulty = (uint8)Difficulty;
+	UGameplayStatics::SaveGameToSlot(S, ProfileSlot, 0);
+}
+
+float ULivreurGameInstance::GetMusicVolume() const
+{
+	return const_cast<ULivreurGameInstance*>(this)->GetOrCreateSave()->MusicVolume;
+}
+
+float ULivreurGameInstance::GetSfxVolume() const
+{
+	return const_cast<ULivreurGameInstance*>(this)->GetOrCreateSave()->SfxVolume;
+}
+
+void ULivreurGameInstance::SetVolumes(float Music, float Sfx)
+{
+	ULivreurSaveGame* S = GetOrCreateSave();
+	S->MusicVolume = FMath::Clamp(Music, 0.f, 1.f);
+	S->SfxVolume = FMath::Clamp(Sfx, 0.f, 1.f);
+	LivreurAudio::SetVolumes(S->MusicVolume, S->SfxVolume);
+	UGameplayStatics::SaveGameToSlot(S, ProfileSlot, 0);
 }
 
 FString ULivreurGameInstance::GetLastServerName() const

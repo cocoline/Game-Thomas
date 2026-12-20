@@ -5,6 +5,8 @@
 #include "LivreurData.h"
 #include "CarryableActor.h"
 #include "CartonActor.h"
+#include "LivreurGameState.h"
+#include "LivreurAudio.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -142,6 +144,33 @@ void ADeliveryTruck::BeginPlay()
 
 	LastYaw = GetActorRotation().Yaw;
 	LastLocation = GetActorLocation();
+
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		EngineSound = NewObject<ULivreurLoopSound>(this);
+		EngineSound->RegisterComponent();
+		EngineSound->Start(&LivreurAudio::GetEngineLoop(), false, false, 0.f);
+	}
+}
+
+float ADeliveryTruck::GetSpeedUpgradeFactor() const
+{
+	const ALivreurGameState* GS = GetWorld() ? GetWorld()->GetGameState<ALivreurGameState>() : nullptr;
+	return GS ? LivreurProgress::TruckSpeedFactor(GS->GetUpgrade(EUpgradeKind::Camion)) : 1.f;
+}
+
+void ADeliveryTruck::UpdateEngineSound(float DeltaSeconds)
+{
+	if (!EngineSound)
+	{
+		return;
+	}
+	const bool bRunning = Driver != nullptr;
+	const float SpeedAlpha = FMath::Clamp(FMath::Abs(IsLocallyDriven() ? Speed : EstimatedSpeed) / (TruckMaxForwardSpeed * GetSpeedUpgradeFactor()), 0.f, 1.f);
+	const float Target = bRunning ? 0.35f + 0.35f * SpeedAlpha : 0.f;
+	EngineVolume = FMath::FInterpTo(EngineVolume, Target, DeltaSeconds, 3.f);
+	EngineSound->SetVolume(EngineVolume);
+	EngineSound->SetPitch(0.7f + 0.9f * SpeedAlpha + (IsLocallyDriven() ? 0.1f * FMath::Abs(Throttle) : 0.f));
 }
 
 // ---------------------------------------------------------------------------
@@ -226,6 +255,8 @@ void ADeliveryTruck::Tick(float DeltaSeconds)
 		}
 	}
 
+	UpdateEngineSound(DeltaSeconds);
+
 	const float VisualSpeed = IsLocallyDriven() ? Speed : EstimatedSpeed;
 	WheelSpin = FMath::Fmod(WheelSpin - VisualSpeed * DeltaSeconds / 45.f * (180.f / PI), 360.f);
 	for (UStaticMeshComponent* Wheel : Wheels)
@@ -252,14 +283,14 @@ void ADeliveryTruck::Simulate(float DeltaSeconds)
 		}
 		else
 		{
-			Speed += Throttle * TruckAcceleration * DeltaSeconds;
+			Speed += Throttle * TruckAcceleration * GetSpeedUpgradeFactor() * DeltaSeconds;
 		}
 	}
 	else
 	{
 		Speed = FMath::FInterpConstantTo(Speed, 0.f, DeltaSeconds, TruckCoastDecel);
 	}
-	Speed = FMath::Clamp(Speed, -TruckMaxReverseSpeed, TruckMaxForwardSpeed);
+	Speed = FMath::Clamp(Speed, -TruckMaxReverseSpeed, TruckMaxForwardSpeed * GetSpeedUpgradeFactor());
 
 	const float SpeedAlpha = FMath::Clamp(FMath::Abs(Speed) / 450.f, 0.f, 1.f);
 	const float HighSpeedDamp = 1.f - 0.35f * FMath::Clamp(FMath::Abs(Speed) / TruckMaxForwardSpeed, 0.f, 1.f);
@@ -334,7 +365,13 @@ void ADeliveryTruck::ServerApplyImpact(float ImpactSpeed)
 	{
 		return;
 	}
-	const float Damage = FMath::Clamp((ImpactSpeed - TruckImpactThreshold) / 40.f + 4.f, 2.f, 45.f);
+	float Damage = FMath::Clamp((ImpactSpeed - TruckImpactThreshold) / 40.f + 4.f, 2.f, 45.f);
+	if (const ALivreurGameState* GS = GetWorld()->GetGameState<ALivreurGameState>())
+	{
+		// Suspensions améliorées et difficulté
+		Damage *= LivreurProgress::TruckDamageFactor(GS->GetUpgrade(EUpgradeKind::Camion)) * LivreurProgress::DifficultyDamageFactor(GS->Difficulty);
+	}
+	LivreurAudio::PlayAll(this, ELivreurSound::Crash, GetActorLocation());
 	int32 Count = 0;
 	for (ACarryableActor* Item : Cargo)
 	{
@@ -452,6 +489,7 @@ bool ADeliveryTruck::LoadCargo(ACarryableActor* Item)
 			Item->SetActorRelativeLocation(GetSlotLocation(i));
 			Item->SetActorRelativeRotation(FRotator::ZeroRotator);
 			ForceNetUpdate();
+			LivreurAudio::PlayAll(this, ELivreurSound::Load, Item->GetActorLocation());
 			return true;
 		}
 	}
@@ -556,6 +594,7 @@ void ADeliveryTruck::Interact(ALivreurCharacter* By, UPrimitiveComponent* Comp)
 	if (Comp == DoorL.Get() && !Driver)
 	{
 		Driver = By;
+		LivreurAudio::PlayAll(this, ELivreurSound::Door, DoorL->GetComponentLocation());
 		By->Server_SitInTruck(this, 0);
 		if (By->GetSeatedTruck() != this)
 		{
@@ -569,6 +608,7 @@ void ADeliveryTruck::Interact(ALivreurCharacter* By, UPrimitiveComponent* Comp)
 	if (Comp == DoorR.Get() && !Passenger)
 	{
 		Passenger = By;
+		LivreurAudio::PlayAll(this, ELivreurSound::Door, DoorR->GetComponentLocation());
 		By->Server_SitInTruck(this, 1);
 		if (By->GetSeatedTruck() != this)
 		{

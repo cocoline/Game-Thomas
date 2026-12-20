@@ -27,7 +27,7 @@ public:
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 
 private:
-	enum EPage { Page_Main = 0, Page_Host, Page_Join, Page_Customize, Page_Help };
+	enum EPage { Page_Main = 0, Page_Host, Page_Join, Page_Customize, Page_Help, Page_Difficulty, Page_Count };
 
 	ULivreurGameInstance* GetGI() const;
 	void ShowPage(EPage Page);
@@ -41,6 +41,8 @@ private:
 	TSharedRef<SWidget> MakeJoinPage();
 	TSharedRef<SWidget> MakeCustomizePage();
 	TSharedRef<SWidget> MakeHelpPage();
+	TSharedRef<SWidget> MakeDifficultyPage();
+	void LaunchWithDifficulty(ELivreurDifficulty Difficulty);
 
 	TSharedRef<SWidget> MakeButton(const FString& Label, TFunction<void()> OnClick, bool bPrimary = true);
 	TSharedRef<SWidget> MakeLabel(const FString& Label, int32 Size = 14, bool bBold = false);
@@ -58,7 +60,9 @@ private:
 	int32 LastSerial = -1;
 
 	// Manette : premier bouton de chaque page (reçoit le focus), page en cours de construction.
-	TSharedPtr<SWidget> PageFocus[5];
+	TSharedPtr<SWidget> PageFocus[Page_Count];
+	/** La page de difficulté lance une partie solo ou une partie hébergée. */
+	bool bLaunchAsHost = false;
 	int32 BuildingPage = -1;
 	EPage CurrentPage = Page_Main;
 	void FocusCurrentPage();

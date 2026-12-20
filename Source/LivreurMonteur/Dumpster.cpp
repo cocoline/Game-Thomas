@@ -4,6 +4,8 @@
 #include "LivreurStatics.h"
 #include "LivreurData.h"
 #include "PackagingActor.h"
+#include "LivreurGameState.h"
+#include "LivreurAudio.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 
@@ -34,7 +36,9 @@ FText ADumpster::GetInteractText(const ALivreurCharacter* By, const UPrimitiveCo
 {
 	if (By && Cast<APackagingActor>(By->GetCarried()))
 	{
-		return FText::FromString(TEXT("E : Jeter les emballages au recyclage (+5 €)"));
+		const ALivreurGameState* GS = GetWorld()->GetGameState<ALivreurGameState>();
+		const int32 Value = LivreurProgress::RecycleValue(GS ? GS->GetUpgrade(EUpgradeKind::Depot) : 0);
+		return FText::FromString(FString::Printf(TEXT("E : Jeter les emballages au recyclage (+%d €)"), Value));
 	}
 	return FText::GetEmpty();
 }
@@ -54,9 +58,11 @@ void ADumpster::Interact(ALivreurCharacter* By, UPrimitiveComponent* Comp)
 	{
 		By->Server_ReleaseCarried();
 		Pack->Destroy();
+		LivreurAudio::PlayAll(this, ELivreurSound::Recycle, GetActorLocation());
 		if (ALivreurGameMode* GM = GetWorld()->GetAuthGameMode<ALivreurGameMode>())
 		{
-			GM->AddMoney(5, TEXT("Emballages recyclés"));
+			const ALivreurGameState* GS = GetWorld()->GetGameState<ALivreurGameState>();
+			GM->AddMoney(LivreurProgress::RecycleValue(GS ? GS->GetUpgrade(EUpgradeKind::Depot) : 0), TEXT("Emballages recyclés"));
 		}
 	}
 }

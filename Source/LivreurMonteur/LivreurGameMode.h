@@ -48,10 +48,18 @@ public:
 	void ClientSays(const FString& Line);
 
 	AClientHouse* GetActiveHouse() const;
+
+	// ---- Progression ----
+	/** Recalcule le niveau d'équipe (meilleur joueur connecté) et applique les déblocages. */
+	void RecomputeTeamLevel(bool bAnnounce);
+	bool BuyUpgrade(EUpgradeKind Kind, ALivreurCharacter* By);
 	ADeliveryTruck* GetTruck() const { return Truck; }
 
 protected:
 	void SpawnWorld();
+	void UnlockDistricts(int32 NewCount, bool bAnnounce);
+	void AnnounceUnlocks(int32 FromLevel, int32 ToLevel);
+	void AwardExperience(int32 Amount);
 	void RefillContracts();
 	FLivreurContract GenerateContract();
 	void CompleteContract(AClientHouse* House);

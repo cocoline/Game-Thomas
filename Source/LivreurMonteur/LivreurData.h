@@ -24,6 +24,7 @@ struct FFurnitureDef
 	float SpeedFactor = 0.8f; // ralentissement quand on le porte monté
 	bool bHome = true;
 	bool bOffice = false;
+	int32 RequiredLevel = 1; // niveau d'équipe nécessaire pour le voir dans les commandes
 	TArray<FFurniturePartDef> Parts;
 
 	// Calculés automatiquement
@@ -51,6 +52,16 @@ struct FHouseDef
 	FLinearColor WallColor = FLinearColor::White;
 	FLinearColor RoofColor = FLinearColor::Red;
 	FString Address;
+	int32 District = 0;            // quartier (débloqué avec le niveau)
+};
+
+/** Tronçon de route rectiligne (axe X ou Y). Sert au décor et au GPS. */
+struct FLivreurRoad
+{
+	FVector2D A = FVector2D::ZeroVector;
+	FVector2D B = FVector2D::ZeroVector;
+	int32 District = 0;
+	FString Name;
 };
 
 namespace LivreurData
@@ -89,6 +100,44 @@ namespace LivreurData
 	FString BodyName(int32 Type);
 }
 
+/** Progression : niveaux, déblocages, améliorations, difficulté. */
+namespace LivreurProgress
+{
+	int32 MaxLevel();
+	/** XP nécessaire pour passer du niveau Level au suivant. */
+	int32 XPToNext(int32 Level);
+
+	int32 NumDistricts();
+	int32 DistrictUnlockLevel(int32 District);
+	int32 DistrictsForLevel(int32 Level);
+	FString DistrictName(int32 District);
+
+	int32 MaxItemsForLevel(int32 Level);
+	int32 MaxDemandsForLevel(int32 Level, ELivreurDifficulty Difficulty);
+
+	// Améliorations (3 paliers chacune)
+	int32 NumTiers();
+	FString UpgradeName(EUpgradeKind Kind);
+	FString TierDescription(EUpgradeKind Kind, int32 Tier); // Tier de 1 à NumTiers
+	int32 TierRequiredLevel(EUpgradeKind Kind, int32 Tier);
+	int32 TierCost(EUpgradeKind Kind, int32 Tier);
+	float ToolTimeFactor(int32 ToolTier);
+	float TruckSpeedFactor(int32 TruckTier);
+	float TruckDamageFactor(int32 TruckTier);
+	float DepotPayBonus(int32 DepotTier);
+	bool DepotAutoLoad(int32 DepotTier);
+	int32 RecycleValue(int32 DepotTier);
+
+	// Difficulté
+	FString DifficultyName(ELivreurDifficulty D);
+	FString DifficultyDescription(ELivreurDifficulty D);
+	float DifficultyTimeFactor(ELivreurDifficulty D);  // 0 = pas de limite de temps
+	float DifficultyRewardFactor(ELivreurDifficulty D);
+	float DifficultyXPFactor(ELivreurDifficulty D);
+	float DifficultyDamageFactor(ELivreurDifficulty D);
+	float DifficultyPenaltyFactor(ELivreurDifficulty D);
+}
+
 /** Positions fixes de la ville (le monde est généré par code). */
 namespace LivreurLayout
 {
@@ -103,4 +152,9 @@ namespace LivreurLayout
 	FTransform MenuPreviewTransform();
 	FTransform MenuCameraTransform();
 	FTransform MenuTruckTransform();
+
+	/** Toutes les routes de la ville (tous quartiers). */
+	const TArray<FLivreurRoad>& GetRoads();
+	float RoadWidth();
+	FTransform UpgradeStationTransform(EUpgradeKind Kind);
 }

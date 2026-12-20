@@ -100,6 +100,8 @@ protected:
 	void SelectTool(ELivreurTool Tool);
 	void UpdateFocus();
 	void UpdateUseHold(float DeltaSeconds);
+	/** Durée d'action réduite par l'amélioration des outils. */
+	float GetToolTimeFactor() const;
 	void UpdateFirstPersonVisuals(float DeltaSeconds);
 	void UpdateToolMeshes();
 	void ApplySeatState();
@@ -131,6 +133,7 @@ protected:
 
 	// ---- Etat local ----
 	TWeakObjectPtr<ADeliveryTruck> AppliedTruck;
+	TWeakObjectPtr<ACarryableActor> LastCarriedVisual;
 	TWeakObjectPtr<AActor> FocusActor;
 	TWeakObjectPtr<UPrimitiveComponent> FocusComp;
 	TWeakObjectPtr<AActor> UseTarget;
@@ -140,6 +143,7 @@ protected:
 	bool bUseHeld = false;
 	float UseElapsed = 0.f;
 	float UseDuration = 0.f;
+	float ToolSoundTimer = 0.f;
 	float WalkPhase = 0.f;
 	float ToolAnimTime = 0.f;
 	bool bHasPendingSnap = false;

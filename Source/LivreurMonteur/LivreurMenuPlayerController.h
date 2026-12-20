@@ -7,6 +7,7 @@
 class SLivreurMainMenu;
 class SWidget;
 class AMannequinActor;
+class ULivreurLoopSound;
 
 UCLASS()
 class LIVREURMONTEUR_API ALivreurMenuPlayerController : public APlayerController
@@ -26,4 +27,5 @@ private:
 	TSharedPtr<SLivreurMainMenu> Menu;
 	TSharedPtr<SWidget> Container;
 	bool bViewSet = false;
+	UPROPERTY(Transient) TObjectPtr<ULivreurLoopSound> Music;
 };

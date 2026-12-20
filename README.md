@@ -93,7 +93,8 @@ Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiqu
 2. **Préparation** — Les cartons apparaissent dans la zone de préparation. Portez-les (E) et chargez-les à
    l'arrière du camion (18 emplacements). Un meuble peut nécessiter plusieurs cartons.
 3. **Livraison** — Montez côté conducteur (les autres joueurs peuvent monter côté passager) et suivez
-   la boussole / GPS en haut de l'écran. Les chocs abîment les cartons !
+   le **GPS** : minicarte orientée en bas à droite, itinéraire en cyan par les routes, consigne
+   de virage et distance restante. Les chocs abîment les cartons !
 4. **Déballage** — Une fois chez le client, déchargez les cartons et ouvrez-les **à l'intérieur de la propriété**
    (cutter : rapide ; à mains nues : lent).
 5. **Montage** — Chaque meuble se monte étape par étape. Lisez la consigne et prenez le bon outil :
@@ -105,9 +106,33 @@ Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiqu
 6. **Placement** — Portez le meuble monté sur un des contours au sol de la maison. Il s'aimante, sauf chez les
    clients *Maniaques* où la précision de placement est notée.
 7. **Emballages** — Les clients *Propres* veulent qu'on reparte avec les emballages (rangez-les dans le camion
-   ou jetez-les dans la benne de recyclage du dépôt : +5 € chacun).
+   ou jetez-les dans la benne de recyclage du dépôt : +5 € chacun, +15 € avec le dépôt au niveau max).
 8. **Signature** — Parlez au client (E) : il évalue votre travail (étoiles), vous paie, laisse éventuellement un
    pourboire, et votre réputation évolue. La réputation débloque des commandes mieux payées.
+
+### Difficulté (choisie en lançant une partie solo ou hébergée)
+| Mode | Délais | Dégâts / pénalités | Paie | XP |
+|---|---|---|---|---|
+| **Facile** | aucune limite de temps, pas de client « Ponctuel » | ÷2 | ×0,85 | ×1 |
+| **Normal** | normaux | normaux | ×1 | ×1 |
+| **Difficile** | ×0,75 | ×1,5 | ×1,3 | ×1,4 |
+
+### Niveaux, déblocages et améliorations
+- Chaque commande terminée rapporte de l'**XP** (selon les étoiles, la taille de la commande et la difficulté).
+  Le niveau est sauvegardé par joueur (max 20) ; en multijoueur, l'équipe utilise le niveau du meilleur joueur.
+- Monter de niveau **débloque de nouveaux meubles** (ex. commode au niv. 5, canapé au 6, armoire au 8,
+  lit superposé au 10), des commandes **avec plus de meubles**, et **agrandit la ville** :
+  nouveaux quartiers et clients aux niveaux **3, 6 et 9** (le GPS les inclut automatiquement).
+- Au dépôt, **3 bornes d'amélioration** (mur Est, près du tableau) — visez-les et appuyez sur E :
+  - **Outils** : montage et déballage jusqu'à 2× plus rapides.
+  - **Camion** : vitesse +30 % et carrosserie qui encaisse mieux les chocs.
+  - **Dépôt** : bonus de paie, chargement automatique des cartons à l'acceptation, recyclage mieux payé.
+  Chaque palier demande un niveau minimum et coûte de l'argent de l'équipe.
+
+### Confort
+- L'objet porté devient **semi-transparent** pour voir où le poser.
+- **Musiques et sons** générés par le jeu (outils, moteur, chocs, livraisons, montée de niveau…).
+  Volume musique / effets réglable dans le menu pause.
 
 ### Exigences des clients
 - **Ponctuel** : livrer avant la fin du délai.
@@ -125,7 +150,8 @@ Associés, Compta Bilité SARL, Agence Immo Bile, La Boîte à Meeting, Perfecti
 
 Meubles : chaise ASSIZ, table TABLO RASA, bibliothèque LIVR'ÉTAGÈRE, bureau BURÔ KRATT, lit DODO EXPRESS,
 armoire PENDERIE LAURETTE, canapé MOELLEUX-TOI, table basse BASSE BESOIN, lampadaire LUMI ÈRE,
-fauteuil PIVOTTE, table de réunion MEETING MAXIMUS, caisson CLASS'AIR.
+fauteuil PIVOTTE, table de réunion MEETING MAXIMUS, caisson CLASS'AIR, commode TIROIR-CAISSE,
+poste de travail ANGLE DROIT, lits superposés DODO DUO.
 
 ---
 
@@ -190,7 +216,10 @@ si vous les chargez par chemin dans le code.
 | `DeliveryTruck` | Camion conduisible (arcade, simulé par le conducteur et synchronisé), 18 emplacements de cargaison |
 | `CartonActor`, `FurnitureActor`, `PackagingActor`, `PlacementMarker` | Objets du métier |
 | `ClientHouse`, `DepotActor`, `OrderBoard`, `Dumpster`, `LivreurWorldBuilder` | Lieux et décor procéduraux |
-| `LivreurData` | Catalogue des meubles, clients, maisons, palettes, disposition du dépôt |
+| `LivreurData` | Catalogue des meubles, clients, maisons, palettes, disposition du dépôt, routes, règles de progression et de difficulté |
+| `LivreurGPS` | Itinéraire sur le réseau routier (Dijkstra) et consignes de virage |
+| `LivreurAudio` | Sons et musiques synthétisés par code (`USoundWaveProcedural`), volumes |
+| `UpgradeStation` | Bornes d'achat des améliorations Outils / Camion / Dépôt |
 
 Limites connues : le code n'a pas été compilé ; l'équilibrage (prix, délais, vitesse du camion) est à ajuster
 en jouant ; les graphismes sont volontairement simples tant qu'aucun pack Fab n'est intégré.

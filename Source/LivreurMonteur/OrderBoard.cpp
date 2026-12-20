@@ -104,7 +104,7 @@ void AOrderBoard::RefreshTexts()
 				*FString::Join(Items, TEXT("\n")),
 				*LivreurData::DescribeDemands(C.Demands),
 				NumDemands >= 3 ? TEXT("!!! CLIENT TRÈS EXIGEANT !!!") : (NumDemands > 0 ? TEXT("Client exigeant") : TEXT("")),
-				*LivreurStatics::FormatTime(C.TimeLimit),
+				C.TimeLimit > 0.f ? *LivreurStatics::FormatTime(C.TimeLimit) : TEXT("sans limite"),
 				*LivreurStatics::FormatMoney(C.Reward));
 		}
 		PanelTexts[i]->SetText(FText::FromString(Txt));

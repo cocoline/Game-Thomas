@@ -40,6 +40,15 @@ namespace LivreurStatics
 
 	void DisableCollision(UPrimitiveComponent* Comp);
 
+	/**
+	 * Matériau translucide du moteur utilisé pour rendre un objet semi-transparent
+	 * (objet porté). Peut être nul si le moteur ne le fournit pas.
+	 */
+	UMaterialInterface* GetGhostMaterial();
+
+	/** Remplace le matériau d'un composant par une version translucide de la couleur donnée. Retourne false si impossible. */
+	bool ApplyGhost(UPrimitiveComponent* Comp, const FLinearColor& Color, float Opacity);
+
 	FString FormatTime(float Seconds);
 	FString FormatMoney(int32 Amount);
 }

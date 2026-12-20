@@ -51,6 +51,7 @@ void SLivreurMainMenu::Construct(const FArguments& InArgs)
 	BuildingPage = Page_Join;      const TSharedRef<SWidget> JoinPage = MakeJoinPage();
 	BuildingPage = Page_Customize; const TSharedRef<SWidget> CustomizePage = MakeCustomizePage();
 	BuildingPage = Page_Help;      const TSharedRef<SWidget> HelpPage = MakeHelpPage();
+	BuildingPage = Page_Difficulty; const TSharedRef<SWidget> DifficultyPage = MakeDifficultyPage();
 	BuildingPage = -1;
 
 	ChildSlot
@@ -92,6 +93,7 @@ void SLivreurMainMenu::Construct(const FArguments& InArgs)
 						+ SWidgetSwitcher::Slot()[ JoinPage ]
 						+ SWidgetSwitcher::Slot()[ CustomizePage ]
 						+ SWidgetSwitcher::Slot()[ HelpPage ]
+						+ SWidgetSwitcher::Slot()[ DifficultyPage ]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 0.f))
 					[
@@ -208,7 +210,7 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeButton(const FString& Label, TFunction
 {
 	TSharedPtr<SButton> Button;
 	TSharedRef<SWidget> Result = LivreurUI::MakeMenuButton(Label, MoveTemp(OnClick), bPrimary, 50.f, 16, &Button);
-	if (BuildingPage >= 0 && BuildingPage < 5 && !PageFocus[BuildingPage].IsValid())
+	if (BuildingPage >= 0 && BuildingPage < Page_Count && !PageFocus[BuildingPage].IsValid())
 	{
 		PageFocus[BuildingPage] = Button;
 	}
@@ -319,7 +321,8 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeMainPage()
 		[
 			MakeButton(TEXT("Jouer en solo"), [this]()
 			{
-				if (ULivreurGameInstance* GI = GetGI()) { GI->StartSolo(); }
+				bLaunchAsHost = false;
+				ShowPage(Page_Difficulty);
 			})
 		]
 		+ SVerticalBox::Slot().AutoHeight()
@@ -374,8 +377,14 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeMainPage()
 					GI->LoadCareer(Money, Rep, Completed);
 					Name = GI->GetAppearance().Name;
 				}
-				return FText::FromString(FString::Printf(TEXT("Livreur : %s\nCarrière (en solo / en tant qu'hôte) : %s — réputation %.1f/5 — %d livraison(s)"),
-					*Name, *LivreurStatics::FormatMoney(Money), Rep, Completed));
+				int32 Level = 1, XP = 0;
+				if (const ULivreurGameInstance* GI = GetGI())
+				{
+					Level = GI->GetPlayerLevel();
+					XP = GI->GetPlayerXP();
+				}
+				return FText::FromString(FString::Printf(TEXT("Livreur : %s — niveau %d (%d / %d XP)\nCarrière (en solo / en tant qu'hôte) : %s — réputation %.1f/5 — %d livraison(s)"),
+					*Name, Level, XP, LivreurProgress::XPToNext(Level), *LivreurStatics::FormatMoney(Money), Rep, Completed));
 			})
 		];
 }
@@ -412,12 +421,10 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHostPage()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			MakeButton(TEXT("Lancer la partie"), [this]()
+			MakeButton(TEXT("Choisir la difficulté et lancer"), [this]()
 			{
-				if (ULivreurGameInstance* GI2 = GetGI())
-				{
-					GI2->HostGame(ServerNameBox.IsValid() ? ServerNameBox->GetText().ToString() : FString(), HostMaxPlayers);
-				}
+				bLaunchAsHost = true;
+				ShowPage(Page_Difficulty);
 			})
 		]
 		+ SVerticalBox::Slot().AutoHeight()
@@ -620,7 +627,7 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		"LE MÉTIER\n"
 		"1. Au dépôt, choisissez une commande sur le tableau (E).\n"
 		"2. Portez les cartons de la zone de préparation (E) et chargez-les à l'arrière du camion (E en visant le camion).\n"
-		"3. Montez côté conducteur (porte gauche) et suivez la boussole en haut de l'écran jusqu'au client.\n"
+		"3. Montez côté conducteur (porte gauche) et suivez le GPS (minicarte en bas à droite, itinéraire cyan et consignes de virage).\n"
 		"4. Déchargez les cartons, posez-les dans la maison ou devant, et ouvrez-les : cutter (touche 2) + clic gauche maintenu.\n"
 		"5. Montez chaque meuble étape par étape. Lisez la consigne et choisissez le BON outil :\n"
 		"     vis cruciformes / charnières -> Tournevis      six pans / hexagonal -> Clé Allen\n"
@@ -630,6 +637,15 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		"Ponctuel : respectez le délai.   Soigneux : pas de choc en camion.\n"
 		"Perfectionniste : aucune erreur d'outil.   Maniaque : pas d'aimantation, placez précisément le meuble.\n"
 		"Propre : rapportez les emballages au camion ou à la benne de recyclage du dépôt.\n\n"
+		"DIFFICULTÉ (choisie au lancement)\n"
+		"Facile : pas de limite de temps, clients jamais pressés, dégâts et pénalités réduits.\n"
+		"Normal : l'expérience prévue.   Difficile : délais serrés, dégâts accrus, mais meilleure paie et plus d'XP.\n\n"
+		"PROGRESSION\n"
+		"Chaque livraison rapporte de l'XP. En montant de niveau vous débloquez de nouveaux meubles, des commandes\n"
+		"plus grandes et de nouveaux quartiers (niveaux 3, 6 et 9). Au dépôt, les 3 bornes du mur Est permettent\n"
+		"d'acheter des améliorations : Outils (montage plus rapide), Camion (plus rapide, plus solide),\n"
+		"Dépôt (bonus de paie, chargement automatique, recyclage mieux payé).\n"
+		"L'objet porté devient transparent pour voir où le poser. Volume musique / effets : menu pause.\n\n"
 		"COMMANDES\n"
 		"ZQSD/WASD déplacement, Maj courir, Espace sauter (frein à main en camion), E interagir,\n"
 		"clic gauche utiliser l'outil, R ou clic droit pivoter, 1-5 / molette outils, F1 aide, Échap/P menu.\n"
@@ -663,4 +679,66 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		[
 			MakeButton(TEXT("Retour"), [this]() { ShowPage(Page_Main); }, false)
 		];
+}
+
+// ---------------------------------------------------------------------------
+// Difficulté
+// ---------------------------------------------------------------------------
+
+void SLivreurMainMenu::LaunchWithDifficulty(ELivreurDifficulty Difficulty)
+{
+	ULivreurGameInstance* GI = GetGI();
+	if (!GI)
+	{
+		return;
+	}
+	GI->SetDifficulty(Difficulty);
+	if (bLaunchAsHost)
+	{
+		GI->HostGame(ServerNameBox.IsValid() ? ServerNameBox->GetText().ToString() : FString(), HostMaxPlayers);
+	}
+	else
+	{
+		GI->StartSolo();
+	}
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeDifficultyPage()
+{
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 4.f))
+		[
+			MakeLabel(TEXT("CHOISIR LA DIFFICULTÉ"), 20, true)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))
+		[
+			SNew(STextBlock)
+			.Font(LivreurUI::Font(13))
+			.ColorAndOpacity(LivreurUI::TextSoft())
+			.AutoWrapText(true)
+			.Text_Lambda([this]()
+			{
+				const ULivreurGameInstance* GI = GetGI();
+				return FText::FromString(FString::Printf(TEXT("%s — dernière difficulté utilisée : %s. Votre niveau et votre carrière sont conservés quelle que soit la difficulté."),
+					bLaunchAsHost ? TEXT("Partie hébergée") : TEXT("Partie solo"),
+					*LivreurProgress::DifficultyName(GI ? GI->GetDifficulty() : ELivreurDifficulty::Normal)));
+			})
+		];
+	const ELivreurDifficulty Levels[] = { ELivreurDifficulty::Facile, ELivreurDifficulty::Normal, ELivreurDifficulty::Difficile };
+	for (ELivreurDifficulty D : Levels)
+	{
+		Box->AddSlot().AutoHeight()
+		[
+			MakeButton(LivreurProgress::DifficultyName(D), [this, D]() { LaunchWithDifficulty(D); }, D == ELivreurDifficulty::Normal)
+		];
+		Box->AddSlot().AutoHeight().Padding(FMargin(8.f, 0.f, 0.f, 8.f))
+		[
+			MakeLabel(LivreurProgress::DifficultyDescription(D), 12)
+		];
+	}
+	Box->AddSlot().AutoHeight()
+	[
+		MakeButton(TEXT("Retour"), [this]() { ShowPage(bLaunchAsHost ? Page_Host : Page_Main); }, false)
+	];
+	return Box;
 }

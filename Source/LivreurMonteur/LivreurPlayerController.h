@@ -9,6 +9,7 @@ class UInputAction;
 class UInputMappingContext;
 class SLivreurPauseMenu;
 class SWidget;
+class ULivreurLoopSound;
 
 /**
  * Contrôleur du joueur en partie. Crée les actions Enhanced Input par code
@@ -44,6 +45,10 @@ public:
 	UFUNCTION(Server, Reliable) void ServerAbandonContract();
 	UFUNCTION(Server, Reliable) void ServerResetTruck();
 	UFUNCTION(Client, Reliable) void ClientNotify(const FString& Message, FLinearColor Color);
+	/** Le joueur envoie son niveau sauvegardé en arrivant dans la partie. */
+	UFUNCTION(Server, Reliable) void ServerSetProgress(int32 Level, int32 XP);
+	/** Le serveur informe le joueur de son expérience : sauvegarde locale, message, son. */
+	UFUNCTION(Client, Reliable) void ClientProgress(int32 Level, int32 XP, int32 LevelsGained, int32 XPGained);
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> IA_Move;
@@ -68,6 +73,7 @@ private:
 	TSharedPtr<SLivreurPauseMenu> PauseMenu;
 	TSharedPtr<SWidget> PauseContainer;
 	bool bShowHelp = true;
+	UPROPERTY(Transient) TObjectPtr<ULivreurLoopSound> Music;
 	bool bUsingGamepad = false;
 	TSharedPtr<class FLivreurInputDeviceDetector> DeviceDetector;
 	FTimerHandle HelpTimer;
