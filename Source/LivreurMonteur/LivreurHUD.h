@@ -54,7 +54,7 @@ protected:
 	UFont* HudSmall() { return GetRoleFont(0); }
 	UFont* HudMedium() { return GetRoleFont(1); }
 	UFont* HudLarge() { return GetRoleFont(2); }
-	UFont* GetRoleFont(int32 Role);
+	UFont* GetRoleFont(int32 FontRole);
 	/** Police réelle à utiliser pour un rôle et une échelle donnés ; InOutScale devient l'échelle résiduelle. */
 	UFont* ResolveFont(UFont* Font, float& InOutScale);
 

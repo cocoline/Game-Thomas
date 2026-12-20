@@ -79,9 +79,9 @@ namespace
 	}
 }
 
-UFont* ALivreurHUD::GetRoleFont(int32 Role)
+UFont* ALivreurHUD::GetRoleFont(int32 FontRole)
 {
-	Role = FMath::Clamp(Role, 0, 2);
+	FontRole = FMath::Clamp(FontRole, 0, 2);
 	if (!bFontsInitialized)
 	{
 		bFontsInitialized = true;
@@ -94,30 +94,30 @@ UFont* ALivreurHUD::GetRoleFont(int32 Role)
 			}
 		}
 	}
-	if (RoleFonts.IsValidIndex(Role) && RoleFonts[Role])
+	if (RoleFonts.IsValidIndex(FontRole) && RoleFonts[FontRole])
 	{
-		return RoleFonts[Role];
+		return RoleFonts[FontRole];
 	}
 	// Repli : polices du moteur
-	return Role == 0 ? GEngine->GetSmallFont() : (Role == 1 ? GEngine->GetMediumFont() : GEngine->GetLargeFont());
+	return FontRole == 0 ? GEngine->GetSmallFont() : (FontRole == 1 ? GEngine->GetMediumFont() : GEngine->GetLargeFont());
 }
 
 UFont* ALivreurHUD::ResolveFont(UFont* Font, float& InOutScale)
 {
-	const int32 Role = RoleFonts.IndexOfByKey(Font);
+	const int32 FontRole = RoleFonts.IndexOfByKey(Font);
 	const UFont* Base = HudBaseFont();
-	if (Role == INDEX_NONE || !Base)
+	if (FontRole == INDEX_NONE || !Base)
 	{
 		return Font;
 	}
-	const float WantedPt = HudRolePt[Role] * InOutScale;
+	const float WantedPt = HudRolePt[FontRole] * InOutScale;
 	const int32 Pt = FMath::Clamp(FMath::RoundToInt(WantedPt), 6, 120);
-	const int32 Key = Pt * 2 + (HudRoleBold[Role] ? 1 : 0);
+	const int32 Key = Pt * 2 + (HudRoleBold[FontRole] ? 1 : 0);
 	TObjectPtr<UFont>* Found = SizedFonts.Find(Key);
 	UFont* Sized = Found ? Found->Get() : nullptr;
 	if (!Sized)
 	{
-		Sized = HudMakeFont(Base, Pt, HudRoleBold[Role]);
+		Sized = HudMakeFont(Base, Pt, HudRoleBold[FontRole]);
 		SizedFonts.Add(Key, Sized);
 	}
 	InOutScale = WantedPt / (float)Pt;
