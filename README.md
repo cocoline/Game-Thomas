@@ -161,11 +161,11 @@ si vous les chargez par chemin dans le code.
 | Fichier | Rôle |
 |---|---|
 | `LivreurGameInstance` | Profil, sauvegardes, sessions (héberger / rechercher / rejoindre), retour menu |
-| `LivreurMenuGameMode` / `LivreurMenuPlayerController` / `UI/SLivreurMainMenu` | Menu principal en 3D avec aperçu du personnage |
+| `LivreurMenuGameMode` / `LivreurMenuPlayerController` / `SLivreurMainMenu` | Menu principal en 3D avec aperçu du personnage |
 | `LivreurGameMode` | Génération du monde, commandes, déballage, montage, évaluation des clients, paie (serveur) |
 | `LivreurGameState` / `LivreurPlayerState` | Argent, réputation, commandes actives, apparence répliquée |
 | `LivreurCharacter` | Vue FPS, porter / poser / pivoter, outils, conduite, RPC serveur |
-| `LivreurPlayerController` / `UI/SLivreurPauseMenu` | Entrées Enhanced Input créées par code, menu pause |
+| `LivreurPlayerController` / `SLivreurPauseMenu` | Entrées Enhanced Input créées par code, menu pause |
 | `LivreurHUD` | Viseur, invites, barre de progression, outils, bon de commande, GPS, notifications, bilan |
 | `DeliveryTruck` | Camion conduisible (arcade, simulé par le conducteur et synchronisé), 18 emplacements de cargaison |
 | `CartonActor`, `FurnitureActor`, `PackagingActor`, `PlacementMarker` | Objets du métier |

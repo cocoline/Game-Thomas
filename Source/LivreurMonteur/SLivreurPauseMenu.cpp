@@ -1,5 +1,5 @@
-﻿#include "UI/SLivreurPauseMenu.h"
-#include "UI/LivreurUIStyle.h"
+﻿#include "SLivreurPauseMenu.h"
+#include "LivreurUIStyle.h"
 #include "LivreurPlayerController.h"
 #include "LivreurGameInstance.h"
 #include "Widgets/SBoxPanel.h"

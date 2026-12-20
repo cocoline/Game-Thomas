@@ -3,7 +3,7 @@
 #include "LivreurGameInstance.h"
 #include "LivreurGameMode.h"
 #include "LivreurHUD.h"
-#include "UI/SLivreurPauseMenu.h"
+#include "SLivreurPauseMenu.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"

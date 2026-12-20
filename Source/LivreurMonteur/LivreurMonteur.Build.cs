@@ -6,6 +6,9 @@ public class LivreurMonteur : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
+		// Les sources sont à plat dans ce dossier : on l'ajoute explicitement aux chemins d'inclusion.
+		PublicIncludePaths.Add(ModuleDirectory);
+
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core",
