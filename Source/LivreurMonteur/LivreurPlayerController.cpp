@@ -1,0 +1,262 @@
+﻿#include "LivreurPlayerController.h"
+#include "LivreurPlayerState.h"
+#include "LivreurGameInstance.h"
+#include "LivreurGameMode.h"
+#include "LivreurHUD.h"
+#include "UI/SLivreurPauseMenu.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputMappingContext.h"
+#include "InputAction.h"
+#include "InputModifiers.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/SWeakWidget.h"
+#include "TimerManager.h"
+
+void ALivreurPlayerController::EnsureInputCreated()
+{
+	if (Mapping)
+	{
+		return;
+	}
+	Mapping = NewObject<UInputMappingContext>(this, TEXT("IMC_Livreur"));
+
+	auto MakeAction = [this](const TCHAR* Name, EInputActionValueType Type)
+	{
+		UInputAction* A = NewObject<UInputAction>(this, Name);
+		A->ValueType = Type;
+		return A;
+	};
+	IA_Move = MakeAction(TEXT("IA_Move"), EInputActionValueType::Axis2D);
+	IA_Look = MakeAction(TEXT("IA_Look"), EInputActionValueType::Axis2D);
+	IA_Jump = MakeAction(TEXT("IA_Jump"), EInputActionValueType::Boolean);
+	IA_Sprint = MakeAction(TEXT("IA_Sprint"), EInputActionValueType::Boolean);
+	IA_Interact = MakeAction(TEXT("IA_Interact"), EInputActionValueType::Boolean);
+	IA_Use = MakeAction(TEXT("IA_Use"), EInputActionValueType::Boolean);
+	IA_Rotate = MakeAction(TEXT("IA_Rotate"), EInputActionValueType::Boolean);
+	IA_Tool1 = MakeAction(TEXT("IA_Tool1"), EInputActionValueType::Boolean);
+	IA_Tool2 = MakeAction(TEXT("IA_Tool2"), EInputActionValueType::Boolean);
+	IA_Tool3 = MakeAction(TEXT("IA_Tool3"), EInputActionValueType::Boolean);
+	IA_Tool4 = MakeAction(TEXT("IA_Tool4"), EInputActionValueType::Boolean);
+	IA_Tool5 = MakeAction(TEXT("IA_Tool5"), EInputActionValueType::Boolean);
+	IA_ToolNext = MakeAction(TEXT("IA_ToolNext"), EInputActionValueType::Boolean);
+	IA_ToolPrev = MakeAction(TEXT("IA_ToolPrev"), EInputActionValueType::Boolean);
+	IA_Pause = MakeAction(TEXT("IA_Pause"), EInputActionValueType::Boolean);
+	IA_Help = MakeAction(TEXT("IA_Help"), EInputActionValueType::Boolean);
+
+	// Déplacements : ZQSD (AZERTY), WASD (QWERTY) et flèches
+	auto MapMove = [this](const FKey& Key, bool bForwardAxis, bool bNegate)
+	{
+		FEnhancedActionKeyMapping& M = Mapping->MapKey(IA_Move, Key);
+		if (bForwardAxis)
+		{
+			UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(Mapping);
+			Swizzle->Order = EInputAxisSwizzle::YXZ;
+			M.Modifiers.Add(Swizzle);
+		}
+		if (bNegate)
+		{
+			M.Modifiers.Add(NewObject<UInputModifierNegate>(Mapping));
+		}
+	};
+	MapMove(EKeys::Z, true, false);
+	MapMove(EKeys::W, true, false);
+	MapMove(EKeys::Up, true, false);
+	MapMove(EKeys::S, true, true);
+	MapMove(EKeys::Down, true, true);
+	MapMove(EKeys::D, false, false);
+	MapMove(EKeys::Right, false, false);
+	MapMove(EKeys::Q, false, true);
+	MapMove(EKeys::A, false, true);
+	MapMove(EKeys::Left, false, true);
+
+	{
+		FEnhancedActionKeyMapping& M = Mapping->MapKey(IA_Look, EKeys::Mouse2D);
+		UInputModifierNegate* Negate = NewObject<UInputModifierNegate>(Mapping);
+		Negate->bX = false;
+		Negate->bY = true;
+		Negate->bZ = false;
+		M.Modifiers.Add(Negate);
+	}
+
+	Mapping->MapKey(IA_Jump, EKeys::SpaceBar);
+	Mapping->MapKey(IA_Sprint, EKeys::LeftShift);
+	Mapping->MapKey(IA_Interact, EKeys::E);
+	Mapping->MapKey(IA_Use, EKeys::LeftMouseButton);
+	Mapping->MapKey(IA_Rotate, EKeys::R);
+	Mapping->MapKey(IA_Rotate, EKeys::RightMouseButton);
+
+	// Outils : rangée de chiffres (QWERTY et AZERTY) + pavé numérique + molette
+	Mapping->MapKey(IA_Tool1, EKeys::One);
+	Mapping->MapKey(IA_Tool1, EKeys::Ampersand);
+	Mapping->MapKey(IA_Tool1, EKeys::NumPadOne);
+	Mapping->MapKey(IA_Tool2, EKeys::Two);
+	Mapping->MapKey(IA_Tool2, EKeys::E_AccentAigu);
+	Mapping->MapKey(IA_Tool2, EKeys::NumPadTwo);
+	Mapping->MapKey(IA_Tool3, EKeys::Three);
+	Mapping->MapKey(IA_Tool3, EKeys::Quote);
+	Mapping->MapKey(IA_Tool3, EKeys::NumPadThree);
+	Mapping->MapKey(IA_Tool4, EKeys::Four);
+	Mapping->MapKey(IA_Tool4, EKeys::Apostrophe);
+	Mapping->MapKey(IA_Tool4, EKeys::NumPadFour);
+	Mapping->MapKey(IA_Tool5, EKeys::Five);
+	Mapping->MapKey(IA_Tool5, EKeys::LeftParantheses);
+	Mapping->MapKey(IA_Tool5, EKeys::NumPadFive);
+	Mapping->MapKey(IA_ToolNext, EKeys::MouseScrollDown);
+	Mapping->MapKey(IA_ToolPrev, EKeys::MouseScrollUp);
+
+	Mapping->MapKey(IA_Pause, EKeys::Escape);
+	Mapping->MapKey(IA_Pause, EKeys::P);
+	Mapping->MapKey(IA_Help, EKeys::F1);
+	Mapping->MapKey(IA_Help, EKeys::H);
+}
+
+void ALivreurPlayerController::AddInputMapping()
+{
+	EnsureInputCreated();
+	if (ULocalPlayer* LP = GetLocalPlayer())
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Sub = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			Sub->RemoveMappingContext(Mapping);
+			Sub->AddMappingContext(Mapping, 0);
+		}
+	}
+}
+
+void ALivreurPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	EnsureInputCreated();
+	AddInputMapping();
+	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent))
+	{
+		EIC->BindAction(IA_Pause, ETriggerEvent::Started, this, &ALivreurPlayerController::TogglePauseMenu);
+		EIC->BindAction(IA_Help, ETriggerEvent::Started, this, &ALivreurPlayerController::ToggleHelp);
+	}
+}
+
+void ALivreurPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!IsLocalController())
+	{
+		return;
+	}
+	AddInputMapping();
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+
+	if (ULivreurGameInstance* GI = GetGameInstance<ULivreurGameInstance>())
+	{
+		ServerSetAppearance(GI->GetAppearance());
+	}
+	// L'aide des commandes s'affiche au début puis se replie (F1 / H pour la rouvrir).
+	GetWorldTimerManager().SetTimer(HelpTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { bShowHelp = false; }), 25.f, false);
+}
+
+void ALivreurPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ClosePauseMenu();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ALivreurPlayerController::ToggleHelp()
+{
+	bShowHelp = !bShowHelp;
+	GetWorldTimerManager().ClearTimer(HelpTimer);
+}
+
+void ALivreurPlayerController::TogglePauseMenu()
+{
+	if (IsPauseMenuOpen())
+	{
+		ClosePauseMenu();
+	}
+	else
+	{
+		OpenPauseMenu();
+	}
+}
+
+void ALivreurPlayerController::OpenPauseMenu()
+{
+	ULocalPlayer* LP = GetLocalPlayer();
+	if (PauseMenu.IsValid() || !LP || !LP->ViewportClient)
+	{
+		return;
+	}
+	PauseMenu = SNew(SLivreurPauseMenu).OwnerPC(this);
+	PauseContainer = SNew(SWeakWidget).PossiblyNullContent(PauseMenu);
+	LP->ViewportClient->AddViewportWidgetContent(PauseContainer.ToSharedRef(), 50);
+
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(PauseMenu);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	SetShowMouseCursor(true);
+	if (GetNetMode() == NM_Standalone)
+	{
+		SetPause(true);
+	}
+}
+
+void ALivreurPlayerController::ClosePauseMenu()
+{
+	if (!PauseMenu.IsValid())
+	{
+		return;
+	}
+	if (ULocalPlayer* LP = GetLocalPlayer())
+	{
+		if (LP->ViewportClient && PauseContainer.IsValid())
+		{
+			LP->ViewportClient->RemoveViewportWidgetContent(PauseContainer.ToSharedRef());
+		}
+	}
+	PauseMenu.Reset();
+	PauseContainer.Reset();
+	if (IsLocalController())
+	{
+		SetInputMode(FInputModeGameOnly());
+		SetShowMouseCursor(false);
+		if (GetNetMode() == NM_Standalone)
+		{
+			SetPause(false);
+		}
+	}
+}
+
+void ALivreurPlayerController::ServerSetAppearance_Implementation(const FLivreurAppearance& Appearance)
+{
+	if (ALivreurPlayerState* PS = GetPlayerState<ALivreurPlayerState>())
+	{
+		PS->SetAppearance(Appearance);
+	}
+}
+
+void ALivreurPlayerController::ServerAbandonContract_Implementation()
+{
+	if (ALivreurGameMode* GM = GetWorld()->GetAuthGameMode<ALivreurGameMode>())
+	{
+		const APlayerState* PS = GetPlayerState<APlayerState>();
+		GM->AbandonContract(PS ? PS->GetPlayerName() : FString());
+	}
+}
+
+void ALivreurPlayerController::ServerResetTruck_Implementation()
+{
+	if (ALivreurGameMode* GM = GetWorld()->GetAuthGameMode<ALivreurGameMode>())
+	{
+		GM->ResetTruck();
+	}
+}
+
+void ALivreurPlayerController::ClientNotify_Implementation(const FString& Message, FLinearColor Color)
+{
+	if (ALivreurHUD* LHUD = Cast<ALivreurHUD>(GetHUD()))
+	{
+		LHUD->AddNotification(Message, Color);
+	}
+}

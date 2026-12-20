@@ -1,0 +1,451 @@
+﻿#include "LivreurHUD.h"
+#include "LivreurCharacter.h"
+#include "LivreurGameState.h"
+#include "LivreurPlayerController.h"
+#include "LivreurData.h"
+#include "LivreurStatics.h"
+#include "CartonActor.h"
+#include "FurnitureActor.h"
+#include "PlacementMarker.h"
+#include "ClientHouse.h"
+#include "DeliveryTruck.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
+
+namespace
+{
+	const FLinearColor Orange(1.f, 0.55f, 0.08f);
+	const FLinearColor Soft(0.85f, 0.88f, 0.95f);
+	const FLinearColor Good(0.4f, 1.f, 0.5f);
+	const FLinearColor Bad(1.f, 0.35f, 0.3f);
+}
+
+void ALivreurHUD::BeginPlay()
+{
+	Super::BeginPlay();
+	StartTime = GetWorld()->GetTimeSeconds();
+}
+
+void ALivreurHUD::AddNotification(const FString& InText, const FLinearColor& Color)
+{
+	FLivreurNotification N;
+	N.Text = InText;
+	N.Color = Color;
+	N.Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	Notifications.Add(N);
+	if (Notifications.Num() > 8)
+	{
+		Notifications.RemoveAt(0);
+	}
+}
+
+void ALivreurHUD::Text(const FString& Str, float X, float Y, const FLinearColor& Color, UFont* Font, float Scale, bool bCenter)
+{
+	if (Str.IsEmpty() || !Canvas)
+	{
+		return;
+	}
+	const float S = Scale * UI;
+	if (bCenter)
+	{
+		float W = 0.f, H = 0.f;
+		GetTextSize(Str, W, H, Font, S);
+		X -= W * 0.5f;
+	}
+	DrawText(Str, FLinearColor(0.f, 0.f, 0.f, 0.8f * Color.A), X + 2.f, Y + 2.f, Font, S);
+	DrawText(Str, Color, X, Y, Font, S);
+}
+
+void ALivreurHUD::Panel(float X, float Y, float W, float H, const FLinearColor& Color)
+{
+	DrawRect(Color, X, Y, W, H);
+}
+
+void ALivreurHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	if (!Canvas)
+	{
+		return;
+	}
+	UI = FMath::Max(0.6f, Canvas->ClipY / 1080.f);
+
+	ALivreurCharacter* Char = Cast<ALivreurCharacter>(GetOwningPawn());
+	ALivreurGameState* GS = GetWorld()->GetGameState<ALivreurGameState>();
+	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(PlayerOwner);
+	if (PC && PC->IsPauseMenuOpen())
+	{
+		return;
+	}
+
+	DrawStatus(GS);
+	DrawContract(GS);
+	DrawCompass(GS, Char);
+	DrawNotifications();
+	if (Char)
+	{
+		DrawCrosshairAndPrompts(Char);
+		if (Char->GetSeatedTruck())
+		{
+			DrawDriving(Char);
+		}
+		else
+		{
+			DrawToolbar(Char);
+		}
+	}
+	DrawSummary(GS);
+	if (PC && PC->IsHelpVisible())
+	{
+		DrawHelp();
+	}
+}
+
+void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
+{
+	const float CX = Canvas->ClipX * 0.5f;
+	const float CY = Canvas->ClipY * 0.5f;
+	if (!Char->GetSeatedTruck())
+	{
+		const bool bFocus = !Char->GetInteractPrompt().IsEmpty() || !Char->GetUsePrompt().IsEmpty();
+		const float R = (bFocus ? 5.f : 3.f) * UI;
+		DrawRect(bFocus ? Orange : FLinearColor(1.f, 1.f, 1.f, 0.8f), CX - R, CY - R, R * 2.f, R * 2.f);
+	}
+
+	UFont* Medium = GEngine->GetMediumFont();
+	float Y = CY + 60.f * UI;
+	if (!Char->GetInfoPrompt().IsEmpty())
+	{
+		Text(Char->GetInfoPrompt().ToString(), CX, Y, Soft, Medium, 1.f, true);
+		Y += 30.f * UI;
+	}
+	if (!Char->GetInteractPrompt().IsEmpty())
+	{
+		Text(Char->GetInteractPrompt().ToString(), CX, Y, FLinearColor::White, Medium, 1.2f, true);
+		Y += 34.f * UI;
+	}
+	if (!Char->GetUsePrompt().IsEmpty())
+	{
+		Text(Char->GetUsePrompt().ToString(), CX, Y, Orange, Medium, 1.1f, true);
+		Y += 34.f * UI;
+	}
+	const float Progress = Char->GetHoldProgress();
+	if (Progress > 0.f)
+	{
+		const float W = 320.f * UI, H = 14.f * UI;
+		Panel(CX - W * 0.5f, Y, W, H, FLinearColor(0.f, 0.f, 0.f, 0.6f));
+		DrawRect(Orange, CX - W * 0.5f + 2.f, Y + 2.f, (W - 4.f) * Progress, H - 4.f);
+	}
+}
+
+void ALivreurHUD::DrawToolbar(ALivreurCharacter* Char)
+{
+	const int32 N = (int32)ELivreurTool::Count;
+	const float SlotW = 130.f * UI, SlotH = 54.f * UI, Gap = 8.f * UI;
+	const float Total = N * SlotW + (N - 1) * Gap;
+	const float X0 = (Canvas->ClipX - Total) * 0.5f;
+	const float Y0 = Canvas->ClipY - SlotH - 30.f * UI;
+	UFont* Small = GEngine->GetSmallFont();
+	UFont* Medium = GEngine->GetMediumFont();
+	for (int32 i = 0; i < N; ++i)
+	{
+		const bool bSel = (int32)Char->GetTool() == i;
+		const float X = X0 + i * (SlotW + Gap);
+		Panel(X, Y0, SlotW, SlotH, bSel ? FLinearColor(1.f, 0.5f, 0.05f, 0.85f) : FLinearColor(0.f, 0.f, 0.f, 0.55f));
+		Text(FString::FromInt(i + 1), X + 6.f * UI, Y0 + 4.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.7f), Small, 1.f);
+		Text(LivreurData::GetToolName((ELivreurTool)i), X + SlotW * 0.5f, Y0 + SlotH * 0.35f, FLinearColor::White, Medium, 0.95f, true);
+	}
+	Text(TEXT("Outils : 1-5 ou molette"), Canvas->ClipX * 0.5f, Y0 - 24.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.6f), Small, 1.f, true);
+}
+
+void ALivreurHUD::DrawStatus(ALivreurGameState* GS)
+{
+	if (!GS)
+	{
+		return;
+	}
+	UFont* Large = GEngine->GetLargeFont();
+	UFont* Medium = GEngine->GetMediumFont();
+	const float X = 24.f * UI, Y = 20.f * UI;
+	Panel(X - 10.f * UI, Y - 8.f * UI, 330.f * UI, 108.f * UI);
+	Text(TEXT("MEUBL'EXPRESS"), X, Y, Orange, Large, 0.9f);
+	Text(FString::Printf(TEXT("Caisse : %s"), *LivreurStatics::FormatMoney(GS->Money)), X, Y + 36.f * UI, FLinearColor::White, Medium, 1.f);
+	Text(FString::Printf(TEXT("Réputation : %.1f / 5    Jour %d"), GS->Reputation, GS->Day), X, Y + 62.f * UI, Soft, Medium, 1.f);
+}
+
+void ALivreurHUD::DrawContract(ALivreurGameState* GS)
+{
+	if (!GS)
+	{
+		return;
+	}
+	UFont* Medium = GEngine->GetMediumFont();
+	UFont* Small = GEngine->GetSmallFont();
+	const float W = 470.f * UI;
+	const float X = Canvas->ClipX - W - 20.f * UI;
+	float Y = 20.f * UI;
+
+	if (!GS->Active.IsValid())
+	{
+		Panel(X, Y, W, 64.f * UI);
+		Text(TEXT("Aucune commande en cours"), X + 14.f * UI, Y + 8.f * UI, FLinearColor::White, Medium, 1.f);
+		Text(TEXT("Choisissez une commande sur le tableau du dépôt."), X + 14.f * UI, Y + 36.f * UI, Soft, Small, 1.f);
+		return;
+	}
+
+	const FLivreurContract& C = GS->Active;
+	const FClientDef* Client = LivreurData::GetClient(C.ClientIndex);
+	const TArray<FHouseDef>& HouseDefs = LivreurData::GetHouses();
+
+	// Etat de chaque meuble
+	TArray<FString> ItemLines;
+	TArray<FLinearColor> ItemColors;
+	for (int32 Item = 0; Item < C.Items.Num(); ++Item)
+	{
+		const FFurnitureDef* Def = LivreurData::FindFurniture(C.Items[Item]);
+		if (!Def) { continue; }
+		FString Status;
+		FLinearColor Col = Soft;
+		AFurnitureActor* Furniture = nullptr;
+		for (TActorIterator<AFurnitureActor> It(GetWorld()); It; ++It)
+		{
+			if (It->ContractId == C.Id && It->GetItemIndex() == Item) { Furniture = *It; break; }
+		}
+		if (Furniture)
+		{
+			if (Furniture->GetItemState() == EItemState::Place) { Status = TEXT("installé  [OK]"); Col = Good; }
+			else if (Furniture->IsAssembled()) { Status = TEXT("monté — à installer"); Col = Orange; }
+			else if (Furniture->GetCartonsUnpacked() < Furniture->GetCartonsNeeded())
+			{
+				Status = FString::Printf(TEXT("cartons ouverts %d/%d"), Furniture->GetCartonsUnpacked(), Furniture->GetCartonsNeeded());
+			}
+			else { Status = FString::Printf(TEXT("montage %d/%d"), Furniture->GetStepsDone(), Furniture->GetNumSteps()); }
+		}
+		else
+		{
+			int32 InTruck = 0, Total = 0;
+			for (TActorIterator<ACartonActor> It(GetWorld()); It; ++It)
+			{
+				if (It->ContractId == C.Id && It->GetItemIndex() == Item)
+				{
+					++Total;
+					InTruck += It->GetItemState() == EItemState::DansCamion ? 1 : 0;
+				}
+			}
+			Status = FString::Printf(TEXT("en carton (%d/%d dans le camion)"), InTruck, Total);
+		}
+		ItemLines.Add(FString::Printf(TEXT("- %s : %s"), *Def->Name, *Status));
+		ItemColors.Add(Col);
+	}
+
+	const float LineH = 22.f * UI;
+	const float H = (150.f * UI) + ItemLines.Num() * LineH;
+	Panel(X, Y, W, H);
+	float TY = Y + 8.f * UI;
+	const float TX = X + 14.f * UI;
+	Text(FString::Printf(TEXT("COMMANDE : %s"), Client ? *Client->Name : TEXT("?")), TX, TY, Orange, Medium, 1.05f);
+	TY += 28.f * UI;
+	Text(FString::Printf(TEXT("%s — %s"), Client && Client->Kind == EClientKind::Entreprise ? TEXT("Entreprise") : TEXT("Particulier"),
+		HouseDefs.IsValidIndex(C.HouseIndex) ? *HouseDefs[C.HouseIndex].Address : TEXT("")), TX, TY, Soft, Small, 1.f);
+	TY += LineH;
+	Text(FString::Printf(TEXT("Exigences : %s"), *LivreurData::DescribeDemands(C.Demands)), TX, TY, C.Demands ? FLinearColor(1.f, 0.75f, 0.4f) : Soft, Small, 1.f);
+	TY += LineH;
+	const float Elapsed = GS->GetActiveElapsed();
+	const bool bLate = Elapsed > C.TimeLimit;
+	Text(FString::Printf(TEXT("Temps : %s / %s%s"), *LivreurStatics::FormatTime(Elapsed), *LivreurStatics::FormatTime(C.TimeLimit), bLate ? TEXT("  EN RETARD !") : TEXT("")),
+		TX, TY, bLate ? Bad : (Elapsed > C.TimeLimit * 0.75f ? Orange : FLinearColor::White), Small, 1.f);
+	TY += LineH;
+	Text(FString::Printf(TEXT("Paiement prévu : %s"), *LivreurStatics::FormatMoney(C.Reward)), TX, TY, Soft, Small, 1.f);
+	TY += LineH + 4.f * UI;
+	for (int32 i = 0; i < ItemLines.Num(); ++i)
+	{
+		Text(ItemLines[i], TX, TY, ItemColors[i], Small, 1.f);
+		TY += LineH;
+	}
+}
+
+void ALivreurHUD::DrawCompass(ALivreurGameState* GS, ALivreurCharacter* Char)
+{
+	if (!GS || !PlayerOwner || !PlayerOwner->PlayerCameraManager)
+	{
+		return;
+	}
+	FVector Target = LivreurLayout::BoardTransform().GetLocation();
+	FString Label = TEXT("Dépôt : choisir une commande");
+	if (GS->Active.IsValid())
+	{
+		int32 AtDepot = 0;
+		for (TActorIterator<ACartonActor> It(GetWorld()); It; ++It)
+		{
+			if (It->ContractId == GS->Active.Id && It->GetItemState() == EItemState::Libre && LivreurLayout::IsNearDepot(It->GetActorLocation()))
+			{
+				++AtDepot;
+			}
+		}
+		AClientHouse* House = nullptr;
+		for (TActorIterator<AClientHouse> It(GetWorld()); It; ++It)
+		{
+			if (It->GetHouseIndex() == GS->Active.HouseIndex) { House = *It; break; }
+		}
+		if (AtDepot > 0)
+		{
+			Target = LivreurLayout::DepotDeliveryPoint();
+			Label = FString::Printf(TEXT("Dépôt : %d carton(s) à charger"), AtDepot);
+		}
+		else if (House)
+		{
+			const FClientDef* Client = LivreurData::GetClient(GS->Active.ClientIndex);
+			Target = House->GetDeliveryPoint();
+			Label = FString::Printf(TEXT("Chez %s"), Client ? *Client->Name : TEXT("le client"));
+		}
+	}
+
+	const FVector CamLoc = PlayerOwner->PlayerCameraManager->GetCameraLocation();
+	const float CamYaw = PlayerOwner->PlayerCameraManager->GetCameraRotation().Yaw;
+	const FVector ToTarget = Target - CamLoc;
+	const float TargetYaw = ToTarget.Rotation().Yaw;
+	const float Delta = FRotator::NormalizeAxis(TargetYaw - CamYaw);
+	const float Dist = ToTarget.Size2D() / 100.f;
+
+	const float W = 500.f * UI, H = 30.f * UI;
+	const float X = (Canvas->ClipX - W) * 0.5f, Y = 18.f * UI;
+	Panel(X, Y, W, H);
+	// Graduations cardinales
+	UFont* Small = GEngine->GetSmallFont();
+	struct FCard { float Yaw; const TCHAR* Name; };
+	const FCard Cards[] = { { 0.f, TEXT("E") }, { 90.f, TEXT("S") }, { 180.f, TEXT("O") }, { -90.f, TEXT("N") } };
+	for (const FCard& Card : Cards)
+	{
+		const float D = FRotator::NormalizeAxis(Card.Yaw - CamYaw);
+		if (FMath::Abs(D) < 90.f)
+		{
+			Text(Card.Name, X + W * 0.5f + D / 90.f * W * 0.5f, Y + 5.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.5f), Small, 1.f, true);
+		}
+	}
+	const float MX = X + W * 0.5f + FMath::Clamp(Delta / 90.f, -1.f, 1.f) * W * 0.5f;
+	DrawRect(Orange, MX - 6.f * UI, Y, 12.f * UI, H);
+	DrawRect(FLinearColor::White, X + W * 0.5f - 1.f, Y + H - 6.f * UI, 2.f, 6.f * UI);
+	const FString Arrow = FMath::Abs(Delta) > 90.f ? (Delta > 0.f ? TEXT("  >>") : TEXT("<<  ")) : TEXT("");
+	Text(FString::Printf(TEXT("%s%s — %d m%s"), Delta < -90.f ? *Arrow : TEXT(""), *Label, FMath::RoundToInt(Dist), Delta > 90.f ? *Arrow : TEXT("")),
+		Canvas->ClipX * 0.5f, Y + H + 6.f * UI, FLinearColor::White, GEngine->GetMediumFont(), 0.95f, true);
+}
+
+void ALivreurHUD::DrawNotifications()
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	Notifications.RemoveAll([Now](const FLivreurNotification& N) { return Now - N.Time > 9.f; });
+	UFont* Medium = GEngine->GetMediumFont();
+	float Y = Canvas->ClipY - 140.f * UI - Notifications.Num() * 28.f * UI;
+	for (const FLivreurNotification& N : Notifications)
+	{
+		const float Age = Now - N.Time;
+		const float Alpha = FMath::Clamp(9.f - Age, 0.f, 1.f);
+		FLinearColor Col = N.Color;
+		Col.A = Alpha;
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(N.Text, TW, TH, Medium, 0.9f * UI);
+		Panel(14.f * UI, Y - 3.f * UI, TW + 20.f * UI, 26.f * UI, FLinearColor(0.f, 0.f, 0.f, 0.5f * Alpha));
+		Text(N.Text, 24.f * UI, Y, Col, Medium, 0.9f);
+		Y += 28.f * UI;
+	}
+}
+
+void ALivreurHUD::DrawSummary(ALivreurGameState* GS)
+{
+	if (!GS)
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (GS->LastSummary.Serial != LastSummarySerial)
+	{
+		// Un bilan déjà présent à l'arrivée dans la partie n'est pas réaffiché.
+		if (LastSummarySerial >= 0 || Now - StartTime > 3.f)
+		{
+			SummaryShownAt = Now;
+		}
+		LastSummarySerial = GS->LastSummary.Serial;
+	}
+	if (Now - SummaryShownAt > 12.f || GS->LastSummary.Serial == 0)
+	{
+		return;
+	}
+	const FLivreurSummary& S = GS->LastSummary;
+	UFont* Large = GEngine->GetLargeFont();
+	UFont* Medium = GEngine->GetMediumFont();
+	const float W = 640.f * UI;
+	const float H = (230.f + S.Lines.Num() * 26.f) * UI;
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = Canvas->ClipY * 0.2f;
+	Panel(X, Y, W, H, FLinearColor(0.02f, 0.02f, 0.05f, 0.85f));
+	DrawRect(Orange, X, Y, W, 4.f * UI);
+	float TY = Y + 14.f * UI;
+	Text(FString::Printf(TEXT("BON DE LIVRAISON SIGNÉ — %s"), *S.ClientName), X + W * 0.5f, TY, Orange, Large, 0.8f, true);
+	TY += 40.f * UI;
+
+	FString StarsStr;
+	for (int32 i = 0; i < 5; ++i)
+	{
+		StarsStr += (S.Stars >= i + 0.75f) ? TEXT("[*]") : (S.Stars >= i + 0.25f ? TEXT("[+]") : TEXT("[ ]"));
+	}
+	Text(FString::Printf(TEXT("%s   %.1f / 5"), *StarsStr, S.Stars), X + W * 0.5f, TY, S.Stars >= 3.5f ? Good : (S.Stars >= 2.f ? Orange : Bad), Large, 0.8f, true);
+	TY += 42.f * UI;
+	for (const FString& L : S.Lines)
+	{
+		Text(L, X + 30.f * UI, TY, Soft, Medium, 0.9f);
+		TY += 26.f * UI;
+	}
+	TY += 8.f * UI;
+	Text(FString::Printf(TEXT("« %s »"), *S.Quote), X + W * 0.5f, TY, FLinearColor(1.f, 0.6f, 0.85f), Medium, 0.95f, true);
+	TY += 34.f * UI;
+	Text(FString::Printf(TEXT("Paiement : %s%s   —   Temps : %s"), *LivreurStatics::FormatMoney(S.Pay),
+		S.Tip > 0 ? *FString::Printf(TEXT(" + pourboire %s"), *LivreurStatics::FormatMoney(S.Tip)) : TEXT(""), *LivreurStatics::FormatTime(S.Elapsed)),
+		X + W * 0.5f, TY, FLinearColor::White, Medium, 1.f, true);
+}
+
+void ALivreurHUD::DrawDriving(ALivreurCharacter* Char)
+{
+	ADeliveryTruck* Truck = Char->GetSeatedTruck();
+	if (!Truck)
+	{
+		return;
+	}
+	UFont* Large = GEngine->GetLargeFont();
+	UFont* Small = GEngine->GetSmallFont();
+	const float X = Canvas->ClipX - 260.f * UI;
+	const float Y = Canvas->ClipY - 140.f * UI;
+	Panel(X, Y, 240.f * UI, 110.f * UI);
+	Text(FString::Printf(TEXT("%d km/h"), FMath::RoundToInt(Truck->GetSpeedKmh())), X + 120.f * UI, Y + 10.f * UI, FLinearColor::White, Large, 1.2f, true);
+	Text(FString::Printf(TEXT("Chargement : %d/%d"), Truck->CountCargo(), ADeliveryTruck::NumSlots), X + 120.f * UI, Y + 64.f * UI, Soft, Small, 1.f, true);
+	Text(Char->IsDriving() ? TEXT("Conducteur") : TEXT("Passager"), X + 120.f * UI, Y + 84.f * UI, Orange, Small, 1.f, true);
+}
+
+void ALivreurHUD::DrawHelp()
+{
+	static const TCHAR* Lines[] = {
+		TEXT("COMMANDES  (F1 / H pour masquer)"),
+		TEXT("ZQSD / WASD : se déplacer     Maj : courir     Espace : sauter"),
+		TEXT("E : prendre / poser / charger / conduire / parler"),
+		TEXT("Clic gauche maintenu : utiliser l'outil (ouvrir, monter)"),
+		TEXT("R ou clic droit : pivoter l'objet porté"),
+		TEXT("1 Mains  2 Cutter  3 Tournevis  4 Clé Allen  5 Marteau"),
+		TEXT("Échap / P : menu"),
+		TEXT(""),
+		TEXT("Vis cruciformes / charnières -> Tournevis"),
+		TEXT("Six pans / hexagonal -> Clé Allen"),
+		TEXT("Chevilles / clous / tapoter -> Marteau"),
+		TEXT("Emboîter / poser / clipser -> Mains"),
+	};
+	UFont* Small = GEngine->GetSmallFont();
+	const int32 N = UE_ARRAY_COUNT(Lines);
+	const float X = 24.f * UI;
+	const float Y = 140.f * UI;
+	Panel(X - 10.f * UI, Y - 8.f * UI, 520.f * UI, (N * 21.f + 14.f) * UI);
+	for (int32 i = 0; i < N; ++i)
+	{
+		Text(Lines[i], X, Y + i * 21.f * UI, i == 0 ? Orange : (i >= 8 ? FLinearColor(1.f, 0.85f, 0.5f) : Soft), Small, 1.f);
+	}
+}

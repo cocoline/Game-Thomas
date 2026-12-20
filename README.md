@@ -1,0 +1,157 @@
+# Meubl'Express — Livreurs & Monteurs
+
+Jeu 3D à la première personne (Unreal Engine 5.5, C++) sur le métier de **livreur et monteur de meubles**.
+Chargez les cartons au dépôt, conduisez le camion chez le client, déballez, montez les meubles
+avec les bons outils, placez-les là où le client les veut et faites signer le bon de livraison.
+Jouable **en solo** ou **en multijoueur coopératif (2 à 4 joueurs)** : c'est un joueur qui héberge la partie
+(listen server), aucun serveur dédié n'est nécessaire.
+
+> ⚠️ Le projet a été écrit sans accès à Unreal Engine (environnement sans moteur) : il **n'a pas encore été
+> compilé ni testé**. Attendez-vous à devoir corriger quelques erreurs de compilation lors du premier build.
+
+---
+
+## 1. Lancer le projet
+
+1. Installez **Unreal Engine 5.5** (Epic Games Launcher) et **Visual Studio 2022** avec la charge de travail
+   « Développement de jeux en C++ » (ou Rider).
+2. Clic droit sur `LivreurMonteur.uproject` → **Generate Visual Studio project files**.
+3. Ouvrez `LivreurMonteur.sln`, configuration **Development Editor / Win64**, puis **Build**.
+4. Ouvrez `LivreurMonteur.uproject`. Le projet démarre sur la carte vide `/Engine/Maps/Entry` :
+   **tout le monde (dépôt, rues, maisons, camion, meubles…) est généré par le code** au lancement.
+   Appuyez sur **Play** (mode *Standalone Game* recommandé pour tester les menus et le réseau).
+
+Aucun asset binaire n'est nécessaire : la géométrie utilise les formes de base du moteur
+(`/Engine/BasicShapes`) colorées dynamiquement, et l'interface est faite en Slate.
+
+**Packager le jeu** : *Platforms → Windows → Package Project*. `DefaultGame.ini` force déjà la cuisson
+de `/Engine/BasicShapes` et de la carte `Entry`.
+
+---
+
+## 2. Commandes (AZERTY et QWERTY)
+
+| Action | Touche |
+|---|---|
+| Se déplacer | ZQSD / WASD / flèches |
+| Courir | Maj gauche |
+| Sauter / frein à main (camion) | Espace |
+| Interagir (prendre, poser, charger, monter dans le camion, parler au client, tableau des commandes) | E |
+| Utiliser l'outil (maintenir) | Clic gauche |
+| Pivoter l'objet porté | R ou clic droit |
+| Outils : Mains, Cutter, Tournevis, Clé Allen, Marteau | 1–5 (rangée du haut AZERTY ou pavé numérique), molette |
+| Aide | F1 ou H |
+| Menu pause | Échap ou P |
+
+En camion : ZQSD pour accélérer / freiner / tourner, E pour descendre.
+
+---
+
+## 3. Déroulement d'une livraison
+
+1. **Dépôt** — Sur le tableau des commandes, choisissez un des 3 bons proposés (client, meubles,
+   exigences, délai, rémunération).
+2. **Préparation** — Les cartons apparaissent dans la zone de préparation. Portez-les (E) et chargez-les à
+   l'arrière du camion (18 emplacements). Un meuble peut nécessiter plusieurs cartons.
+3. **Livraison** — Montez côté conducteur (les autres joueurs peuvent monter côté passager) et suivez
+   la boussole / GPS en haut de l'écran. Les chocs abîment les cartons !
+4. **Déballage** — Une fois chez le client, déchargez les cartons et ouvrez-les **à l'intérieur de la propriété**
+   (cutter : rapide ; à mains nues : lent).
+5. **Montage** — Chaque meuble se monte étape par étape. Lisez la consigne et prenez le bon outil :
+   - « vis cruciformes », « charnières » → **Tournevis**
+   - « six pans », « hexagonal » → **Clé Allen**
+   - « chevilles », « clous », « tapoter » → **Marteau**
+   - « emboîter », « poser », « clipser » → **Mains**
+   Un mauvais outil = une erreur comptée dans l'évaluation.
+6. **Placement** — Portez le meuble monté sur un des contours au sol de la maison. Il s'aimante, sauf chez les
+   clients *Maniaques* où la précision de placement est notée.
+7. **Emballages** — Les clients *Propres* veulent qu'on reparte avec les emballages (rangez-les dans le camion
+   ou jetez-les dans la benne de recyclage du dépôt : +5 € chacun).
+8. **Signature** — Parlez au client (E) : il évalue votre travail (étoiles), vous paie, laisse éventuellement un
+   pourboire, et votre réputation évolue. La réputation débloque des commandes mieux payées.
+
+### Exigences des clients
+- **Ponctuel** : livrer avant la fin du délai.
+- **Soigneux** : aucun carton abîmé.
+- **Perfectionniste** : aucune erreur d'outil.
+- **Maniaque** : placement précis, pas d'aimantation.
+- **Propre** : aucun emballage laissé sur place.
+
+### Les clients (noms en jeux de mots)
+Particuliers : Jean Bon, Alex Térieur, Alain Térieur, Sophie Stiquée, Lara Leuse, Jean Némar, Annie Versaire,
+Gérard Menvussa, Sarah Croche, Paul Ochon, Thérèse Ponsable, Agathe Zeblouse, Jacques Célère, Sam Suffit,
+Guy Tare, Djamal Partout…
+Entreprises : Assis-Stance & Cie, Start-Upé SAS, Open Space Odyssée, Cabinet Dent-Cœur, Avocats Vocaux &
+Associés, Compta Bilité SARL, Agence Immo Bile, La Boîte à Meeting, Perfection & Fils.
+
+Meubles : chaise ASSIZ, table TABLO RASA, bibliothèque LIVR'ÉTAGÈRE, bureau BURÔ KRATT, lit DODO EXPRESS,
+armoire PENDERIE LAURETTE, canapé MOELLEUX-TOI, table basse BASSE BESOIN, lampadaire LUMI ÈRE,
+fauteuil PIVOTTE, table de réunion MEETING MAXIMUS, caisson CLASS'AIR.
+
+---
+
+## 4. Personnalisation du personnage
+
+Menu principal → **Personnaliser mon livreur** : nom, couleur de peau, tenue, pantalon, couvre-chef
+(casquette, bonnet, casque de chantier, chapeau…), accessoire (lunettes, moustache…), silhouette.
+Aperçu en direct ; le profil est sauvegardé localement et répliqué aux autres joueurs en multijoueur.
+
+---
+
+## 5. Multijoueur (hébergé par les joueurs)
+
+- **Héberger** : menu principal → *Héberger une partie* → nom de la partie, nombre de joueurs (2–4) → *Lancer*.
+  L'hôte joue et sert de serveur (listen server). Sa carrière (argent, réputation) est celle de la partie.
+- **Rejoindre en LAN** : *Rejoindre* → *Rechercher en réseau local* → choisissez la partie.
+- **Rejoindre par IP** : entrez l'adresse IP de l'hôte (port **7777 UDP** ajouté automatiquement).
+  Pour jouer par Internet, l'hôte doit rediriger le port **7777 UDP** sur sa box vers son PC
+  (ou utiliser un VPN type LAN virtuel).
+- **Steam (optionnel)** : activez le plugin `OnlineSubsystemSteam` dans `LivreurMonteur.uproject` et, dans
+  `Config/DefaultEngine.ini`, remplacez `DefaultPlatformService=Null` par `DefaultPlatformService=Steam`
+  en ajoutant la section `[OnlineSubsystemSteam]` (`bEnabled=true`, `SteamDevAppId=480` pour les tests).
+  La recherche de parties passe alors par Steam.
+
+---
+
+## 6. Utiliser des assets gratuits de Fab.com (Licence standard)
+
+Le jeu fonctionne sans aucun asset, mais vous pouvez l'embellir avec des packs **gratuits** de
+[fab.com](https://www.fab.com) publiés sous la **Licence standard** (*Standard License*, autorisée pour un
+jeu commercial). Le site n'était pas accessible depuis l'environnement où ce code a été écrit : aucun pack
+n'est donc inclus et c'est à vous de choisir. Pour chaque pack, vérifiez sur sa page : prix **0 €** /
+« Free » et licence **Standard** (pas « Personal » ni « Editorial »).
+
+Où les brancher (tout passe par des fonctions centralisées, donc un seul endroit à modifier) :
+
+| Élément | Fichier / fonction |
+|---|---|
+| Matériau de base de toutes les formes | `LivreurStatics.cpp` → `GetBaseMaterial()` (paramètre vectoriel `Color`) |
+| Maillages des formes | `LivreurStatics.cpp` → `GetShapeMesh()` |
+| Meubles (pièces, dimensions, étapes) | `LivreurData.cpp` → tableau des `FFurnitureDef` |
+| Personnage | `LivreurMannequin.cpp` (mannequin procédural ; remplaçable par un Skeletal Mesh dans `ALivreurCharacter`) |
+| Camion | `DeliveryTruck.cpp` → construction visuelle |
+| Maisons, dépôt, décor | `ClientHouse.cpp`, `DepotActor.cpp`, `LivreurWorldBuilder.cpp` |
+
+Pensez à ajouter les dossiers des packs utilisés dans `DirectoriesToAlwaysCook` (`Config/DefaultGame.ini`)
+si vous les chargez par chemin dans le code.
+
+---
+
+## 7. Architecture du code (`Source/LivreurMonteur`)
+
+| Fichier | Rôle |
+|---|---|
+| `LivreurGameInstance` | Profil, sauvegardes, sessions (héberger / rechercher / rejoindre), retour menu |
+| `LivreurMenuGameMode` / `LivreurMenuPlayerController` / `UI/SLivreurMainMenu` | Menu principal en 3D avec aperçu du personnage |
+| `LivreurGameMode` | Génération du monde, commandes, déballage, montage, évaluation des clients, paie (serveur) |
+| `LivreurGameState` / `LivreurPlayerState` | Argent, réputation, commandes actives, apparence répliquée |
+| `LivreurCharacter` | Vue FPS, porter / poser / pivoter, outils, conduite, RPC serveur |
+| `LivreurPlayerController` / `UI/SLivreurPauseMenu` | Entrées Enhanced Input créées par code, menu pause |
+| `LivreurHUD` | Viseur, invites, barre de progression, outils, bon de commande, GPS, notifications, bilan |
+| `DeliveryTruck` | Camion conduisible (arcade, simulé par le conducteur et synchronisé), 18 emplacements de cargaison |
+| `CartonActor`, `FurnitureActor`, `PackagingActor`, `PlacementMarker` | Objets du métier |
+| `ClientHouse`, `DepotActor`, `OrderBoard`, `Dumpster`, `LivreurWorldBuilder` | Lieux et décor procéduraux |
+| `LivreurData` | Catalogue des meubles, clients, maisons, palettes, disposition du dépôt |
+
+Limites connues : le code n'a pas été compilé ; l'équilibrage (prix, délais, vitesse du camion) est à ajuster
+en jouant ; les graphismes sont volontairement simples tant qu'aucun pack Fab n'est intégré.

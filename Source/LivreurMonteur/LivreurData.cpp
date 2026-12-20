@@ -1,0 +1,624 @@
+﻿#include "LivreurData.h"
+
+FLinearColor LivreurData::SRGB(uint8 R, uint8 G, uint8 B)
+{
+	return FLinearColor::FromSRGBColor(FColor(R, G, B));
+}
+
+namespace
+{
+	using namespace LivreurData;
+
+	FFurniturePartDef P(const TCHAR* Name, EShape Shape, const FVector& Center, const FVector& Size, const FLinearColor& Color, ELivreurTool Tool)
+	{
+		FFurniturePartDef D;
+		D.Name = Name;
+		D.Shape = Shape;
+		D.Center = Center;
+		D.Size = Size;
+		D.Color = Color;
+		D.Tool = Tool;
+		return D;
+	}
+
+	void ComputeBounds(FFurnitureDef& Def)
+	{
+		FBox Box(ForceInit);
+		for (const FFurniturePartDef& Part : Def.Parts)
+		{
+			Box += Part.Center - Part.Size * 0.5f;
+			Box += Part.Center + Part.Size * 0.5f;
+		}
+		const float HX = FMath::Max(FMath::Abs(Box.Min.X), FMath::Abs(Box.Max.X));
+		const float HY = FMath::Max(FMath::Abs(Box.Min.Y), FMath::Abs(Box.Max.Y));
+		Def.HalfExtent = FVector(HX, HY, Box.Max.Z * 0.5f);
+	}
+
+	TArray<FFurnitureDef> BuildFurniture()
+	{
+		const FLinearColor BoisClair = SRGB(196, 154, 108);
+		const FLinearColor BoisFonce = SRGB(110, 72, 45);
+		const FLinearColor Blanc = SRGB(235, 235, 228);
+		const FLinearColor Noir = SRGB(30, 30, 32);
+		const FLinearColor Metal = SRGB(150, 152, 158);
+		const FLinearColor TissuBleu = SRGB(52, 84, 140);
+		const FLinearColor TissuGris = SRGB(110, 112, 118);
+		const FLinearColor Matelas = SRGB(240, 240, 250);
+
+		using T = ELivreurTool;
+		using S = EShape;
+		TArray<FFurnitureDef> List;
+
+		{
+			FFurnitureDef D; D.Id = TEXT("chaise"); D.Name = TEXT("Chaise ASSIZ"); D.CartonSize = ECartonSize::Petit; D.Price = 45; D.SpeedFactor = 0.95f;
+			D.Parts.Add(P(TEXT("l'assise"), S::Cube, FVector(0, 0, 45), FVector(45, 45, 5), BoisClair, T::Mains));
+			D.Parts.Add(P(TEXT("le pied avant gauche"), S::Cube, FVector(18, -18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied avant droit"), S::Cube, FVector(18, 18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied arrière gauche"), S::Cube, FVector(-18, -18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied arrière droit"), S::Cube, FVector(-18, 18, 21), FVector(4, 4, 42), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le dossier"), S::Cube, FVector(-20, 0, 72), FVector(4, 45, 50), BoisClair, T::Tournevis));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("table"); D.Name = TEXT("Table TABLO RASA"); D.CartonSize = ECartonSize::Grand; D.Price = 120; D.SpeedFactor = 0.75f; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le plateau"), S::Cube, FVector(0, 0, 74), FVector(140, 80, 4), BoisClair, T::Mains));
+			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(62, 32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(62, -32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-62, 32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-62, -32, 36), FVector(6, 6, 72), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("la traverse"), S::Cube, FVector(0, 0, 20), FVector(118, 4, 4), BoisFonce, T::Marteau));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("biblio"); D.Name = TEXT("Bibliothèque LIVR'ÉTAGÈRE"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 160; D.SpeedFactor = 0.65f; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le montant gauche"), S::Cube, FVector(0, -40, 100), FVector(30, 2, 200), BoisClair, T::Mains));
+			D.Parts.Add(P(TEXT("le montant droit"), S::Cube, FVector(0, 40, 100), FVector(30, 2, 200), BoisClair, T::Mains));
+			D.Parts.Add(P(TEXT("l'étagère du bas"), S::Cube, FVector(0, 0, 5), FVector(30, 78, 2), BoisClair, T::Tournevis));
+			D.Parts.Add(P(TEXT("l'étagère 2"), S::Cube, FVector(0, 0, 50), FVector(30, 78, 2), BoisClair, T::Marteau));
+			D.Parts.Add(P(TEXT("l'étagère 3"), S::Cube, FVector(0, 0, 100), FVector(30, 78, 2), BoisClair, T::Marteau));
+			D.Parts.Add(P(TEXT("l'étagère 4"), S::Cube, FVector(0, 0, 150), FVector(30, 78, 2), BoisClair, T::Marteau));
+			D.Parts.Add(P(TEXT("le chapeau"), S::Cube, FVector(0, 0, 199), FVector(30, 82, 2), BoisClair, T::Tournevis));
+			D.Parts.Add(P(TEXT("le panneau arrière"), S::Cube, FVector(-14.5f, 0, 100), FVector(1, 80, 200), Blanc, T::Marteau));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("bureau"); D.Name = TEXT("Bureau BURÔ KRATT"); D.CartonSize = ECartonSize::Grand; D.Price = 140; D.SpeedFactor = 0.7f; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le flanc gauche"), S::Cube, FVector(0, -58, 36), FVector(58, 3, 72), Blanc, T::Mains));
+			D.Parts.Add(P(TEXT("le flanc droit"), S::Cube, FVector(0, 58, 36), FVector(58, 3, 72), Blanc, T::Mains));
+			D.Parts.Add(P(TEXT("le panneau de fond"), S::Cube, FVector(-26, 0, 50), FVector(3, 113, 40), Blanc, T::CleAllen));
+			D.Parts.Add(P(TEXT("le plateau"), S::Cube, FVector(0, 0, 74), FVector(62, 122, 3), BoisClair, T::Tournevis));
+			D.Parts.Add(P(TEXT("le tiroir"), S::Cube, FVector(5, 30, 62), FVector(50, 50, 14), Blanc, T::Mains));
+			D.Parts.Add(P(TEXT("la poignée du tiroir"), S::Cube, FVector(31, 30, 62), FVector(2, 14, 2), Metal, T::Tournevis));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("lit"); D.Name = TEXT("Lit DODO EXPRESS"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 260; D.SpeedFactor = 0.55f;
+			D.Parts.Add(P(TEXT("le côté gauche du cadre"), S::Cube, FVector(0, -80, 20), FVector(200, 5, 25), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le côté droit du cadre"), S::Cube, FVector(0, 80, 20), FVector(200, 5, 25), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied de lit"), S::Cube, FVector(98, 0, 20), FVector(5, 160, 25), BoisFonce, T::CleAllen));
+			D.Parts.Add(P(TEXT("la tête de lit"), S::Cube, FVector(-100, 0, 50), FVector(6, 170, 90), BoisFonce, T::Tournevis));
+			D.Parts.Add(P(TEXT("le sommier à lattes"), S::Cube, FVector(0, 0, 27), FVector(192, 155, 3), BoisClair, T::Mains));
+			D.Parts.Add(P(TEXT("le matelas"), S::Cube, FVector(0, 0, 39), FVector(192, 155, 20), Matelas, T::Mains));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("armoire"); D.Name = TEXT("Armoire PENDERIE LAURETTE"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 3; D.Price = 320; D.SpeedFactor = 0.5f; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le côté gauche"), S::Cube, FVector(0, -50, 100), FVector(60, 2, 200), Blanc, T::Mains));
+			D.Parts.Add(P(TEXT("le côté droit"), S::Cube, FVector(0, 50, 100), FVector(60, 2, 200), Blanc, T::Mains));
+			D.Parts.Add(P(TEXT("le fond du caisson"), S::Cube, FVector(0, 0, 2), FVector(60, 98, 4), Blanc, T::CleAllen));
+			D.Parts.Add(P(TEXT("le dessus du caisson"), S::Cube, FVector(0, 0, 199), FVector(60, 102, 2), Blanc, T::CleAllen));
+			D.Parts.Add(P(TEXT("le panneau arrière"), S::Cube, FVector(-29.5f, 0, 100), FVector(1, 100, 200), Blanc, T::Marteau));
+			D.Parts.Add(P(TEXT("la tringle"), S::Cylindre, FVector(0, 0, 175), FVector(3, 3, 96), Metal, T::Mains));
+			D.Parts.Add(P(TEXT("la porte gauche"), S::Cube, FVector(31, -25, 101), FVector(2, 49, 196), BoisClair, T::Tournevis));
+			D.Parts.Add(P(TEXT("la porte droite"), S::Cube, FVector(31, 25, 101), FVector(2, 49, 196), BoisClair, T::Tournevis));
+			D.Parts.Add(P(TEXT("les poignées"), S::Cube, FVector(33, 0, 105), FVector(3, 14, 18), Metal, T::Tournevis));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("canape"); D.Name = TEXT("Canapé MOELLEUX-TOI"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 280; D.SpeedFactor = 0.55f; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(35, -90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(35, 90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-35, -90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-35, 90, 4), FVector(6, 6, 8), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("le socle"), S::Cube, FVector(0, 0, 23), FVector(90, 200, 30), TissuBleu, T::Mains));
+			D.Parts.Add(P(TEXT("le dossier"), S::Cube, FVector(-37, 0, 65), FVector(16, 200, 55), TissuBleu, T::CleAllen));
+			D.Parts.Add(P(TEXT("l'accoudoir gauche"), S::Cube, FVector(0, -95, 48), FVector(90, 10, 40), TissuBleu, T::CleAllen));
+			D.Parts.Add(P(TEXT("l'accoudoir droit"), S::Cube, FVector(0, 95, 48), FVector(90, 10, 40), TissuBleu, T::CleAllen));
+			D.Parts.Add(P(TEXT("les coussins"), S::Cube, FVector(6, 0, 45), FVector(78, 178, 14), TissuGris, T::Mains));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("tablebasse"); D.Name = TEXT("Table basse BASSE BESOIN"); D.CartonSize = ECartonSize::Moyen; D.Price = 70; D.SpeedFactor = 0.85f; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le plateau"), S::Cube, FVector(0, 0, 42), FVector(100, 55, 4), BoisFonce, T::Mains));
+			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(45, 22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(45, -22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-45, 22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-45, -22, 20), FVector(5, 5, 40), Noir, T::Tournevis));
+			D.Parts.Add(P(TEXT("la tablette inférieure"), S::Cube, FVector(0, 0, 12), FVector(88, 42, 2), BoisFonce, T::Marteau));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("lampadaire"); D.Name = TEXT("Lampadaire LUMI ÈRE"); D.CartonSize = ECartonSize::Petit; D.Price = 50; D.SpeedFactor = 0.95f; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le socle"), S::Cylindre, FVector(0, 0, 2), FVector(32, 32, 4), Noir, T::Mains));
+			D.Parts.Add(P(TEXT("le mât"), S::Cylindre, FVector(0, 0, 84), FVector(3, 3, 160), Metal, T::Tournevis));
+			D.Parts.Add(P(TEXT("l'ampoule"), S::Sphere, FVector(0, 0, 165), FVector(10, 10, 10), SRGB(255, 244, 200), T::Mains));
+			D.Parts.Add(P(TEXT("l'abat-jour"), S::Cone, FVector(0, 0, 172), FVector(40, 40, 28), SRGB(240, 225, 190), T::Mains));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("fauteuilbureau"); D.Name = TEXT("Fauteuil PIVOTTE"); D.CartonSize = ECartonSize::Moyen; D.Price = 110; D.SpeedFactor = 0.85f; D.bHome = false; D.bOffice = true;
+			D.Parts.Add(P(TEXT("la première branche du piètement"), S::Cube, FVector(0, 0, 5), FVector(60, 6, 4), Noir, T::Mains));
+			D.Parts.Add(P(TEXT("la seconde branche du piètement"), S::Cube, FVector(0, 0, 5), FVector(6, 60, 4), Noir, T::Mains));
+			D.Parts.Add(P(TEXT("le vérin"), S::Cylindre, FVector(0, 0, 25), FVector(6, 6, 40), Metal, T::Marteau));
+			D.Parts.Add(P(TEXT("l'assise"), S::Cube, FVector(0, 0, 48), FVector(50, 50, 8), Noir, T::CleAllen));
+			D.Parts.Add(P(TEXT("le dossier"), S::Cube, FVector(-23, 0, 82), FVector(6, 48, 55), Noir, T::CleAllen));
+			D.Parts.Add(P(TEXT("l'accoudoir gauche"), S::Cube, FVector(0, -27, 64), FVector(35, 4, 4), Metal, T::Tournevis));
+			D.Parts.Add(P(TEXT("l'accoudoir droit"), S::Cube, FVector(0, 27, 64), FVector(35, 4, 4), Metal, T::Tournevis));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("reunion"); D.Name = TEXT("Table de réunion MEETING MAXIMUS"); D.CartonSize = ECartonSize::Grand; D.NumCartons = 2; D.Price = 300; D.SpeedFactor = 0.5f; D.bHome = false; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le pied 1"), S::Cube, FVector(105, 45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied 2"), S::Cube, FVector(105, -45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied 3"), S::Cube, FVector(-105, 45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(P(TEXT("le pied 4"), S::Cube, FVector(-105, -45, 36), FVector(8, 8, 72), Metal, T::CleAllen));
+			D.Parts.Add(P(TEXT("la poutre gauche"), S::Cube, FVector(0, -45, 66), FVector(202, 4, 8), Metal, T::Tournevis));
+			D.Parts.Add(P(TEXT("la poutre droite"), S::Cube, FVector(0, 45, 66), FVector(202, 4, 8), Metal, T::Tournevis));
+			D.Parts.Add(P(TEXT("le grand plateau"), S::Cube, FVector(0, 0, 73), FVector(240, 110, 5), BoisFonce, T::Mains));
+			List.Add(D);
+		}
+		{
+			FFurnitureDef D; D.Id = TEXT("caisson"); D.Name = TEXT("Caisson CLASS'AIR"); D.CartonSize = ECartonSize::Moyen; D.Price = 90; D.SpeedFactor = 0.85f; D.bHome = false; D.bOffice = true;
+			D.Parts.Add(P(TEXT("le flanc gauche"), S::Cube, FVector(0, -20, 35), FVector(50, 2, 70), Metal, T::Mains));
+			D.Parts.Add(P(TEXT("le flanc droit"), S::Cube, FVector(0, 20, 35), FVector(50, 2, 70), Metal, T::Mains));
+			D.Parts.Add(P(TEXT("le dessus"), S::Cube, FVector(0, 0, 70), FVector(50, 42, 2), Metal, T::Tournevis));
+			D.Parts.Add(P(TEXT("le tiroir du bas"), S::Cube, FVector(1, 0, 13), FVector(48, 38, 22), TissuGris, T::Mains));
+			D.Parts.Add(P(TEXT("le tiroir du milieu"), S::Cube, FVector(1, 0, 36), FVector(48, 38, 20), TissuGris, T::Mains));
+			D.Parts.Add(P(TEXT("le tiroir du haut"), S::Cube, FVector(1, 0, 58), FVector(48, 38, 20), TissuGris, T::Mains));
+			D.Parts.Add(P(TEXT("les poignées"), S::Cube, FVector(26, 0, 36), FVector(2, 12, 46), Noir, T::Tournevis));
+			List.Add(D);
+		}
+
+		for (FFurnitureDef& D : List)
+		{
+			ComputeBounds(D);
+		}
+		return List;
+	}
+
+	FClientDef C(const TCHAR* Name, EClientKind Kind, int32 Demands, const TCHAR* Pitch, const TCHAR* Happy, const TCHAR* Angry, const TCHAR* Complaint)
+	{
+		FClientDef D;
+		D.Name = Name;
+		D.Kind = Kind;
+		D.Demands = Demands;
+		D.Pitch = Pitch;
+		D.HappyQuote = Happy;
+		D.AngryQuote = Angry;
+		D.Complaint = Complaint;
+		return D;
+	}
+
+	TArray<FClientDef> BuildClients()
+	{
+		using namespace LivreurDemand;
+		const EClientKind Part = EClientKind::Particulier;
+		const EClientKind Ent = EClientKind::Entreprise;
+		TArray<FClientDef> L;
+		// ---- Particuliers ----
+		L.Add(C(TEXT("Jean Bon"), Part, 0,
+			TEXT("Fan de charcuterie et de meubles en kit."),
+			TEXT("Super boulot ! Vous voulez une tranche de saucisson ?"),
+			TEXT("Bon... c'est pas jambon tout ça."),
+			TEXT("Prenez votre temps, je coupe du saucisson.")));
+		L.Add(C(TEXT("Alex Térieur"), Part, 0,
+			TEXT("Vit surtout dehors, mais veut quand même des meubles."),
+			TEXT("Génial, je vais enfin rentrer chez moi !"),
+			TEXT("Je crois que je vais retourner dehors..."),
+			TEXT("Je vous attends dehors, comme d'habitude.")));
+		L.Add(C(TEXT("Alain Térieur"), Part, Maniaque,
+			TEXT("Le frère d'Alex. Lui, il ne sort jamais et vérifie chaque centimètre."),
+			TEXT("Pile à l'endroit prévu. Je suis ému."),
+			TEXT("Ce meuble est décalé de 3 cm. JE LE VOIS."),
+			TEXT("Attention, chaque meuble a SA place exacte !")));
+		L.Add(C(TEXT("Sophie Stiquée"), Part, Perfectionniste | Maniaque,
+			TEXT("Très exigeante. Lit la notice avant vous."),
+			TEXT("Hmm. Acceptable. Très acceptable même."),
+			TEXT("Quelle horreur. Je vais écrire à votre direction."),
+			TEXT("J'ai lu la notice trois fois, ne me décevez pas.")));
+		L.Add(C(TEXT("Lara Leuse"), Part, Ponctuel | Soigneux,
+			TEXT("Râle par principe. Surveille sa montre et ses cartons."),
+			TEXT("Bon. Pour une fois, je n'ai rien à redire."),
+			TEXT("En retard ET les cartons cabossés ! Typique !"),
+			TEXT("Vous êtes où ?! Et faites attention à mes cartons !")));
+		L.Add(C(TEXT("Jean Némar"), Part, Ponctuel,
+			TEXT("Attend depuis trois semaines. Il en a marre."),
+			TEXT("Enfin ! Je n'en ai plus marre !"),
+			TEXT("J'en ai MARRE ! Trop long !"),
+			TEXT("J'en ai marre d'attendre, dépêchez-vous !")));
+		L.Add(C(TEXT("Annie Versaire"), Part, 0,
+			TEXT("Les meubles sont un cadeau surprise. Chut !"),
+			TEXT("Merci ! La fête sera parfaite !"),
+			TEXT("Bon... ça ira pour la fête, j'imagine."),
+			TEXT("Vite, les invités arrivent ce soir !")));
+		L.Add(C(TEXT("Gérard Menvussa"), Part, Soigneux,
+			TEXT("Collectionneur de porcelaine. Tout doit arriver intact."),
+			TEXT("Intact ! Vous êtes des artistes."),
+			TEXT("Vous avez joué au foot avec mes cartons ?"),
+			TEXT("Doucement avec les cartons, hein !")));
+		L.Add(C(TEXT("Sarah Croche"), Part, Propre,
+			TEXT("S'accroche à la propreté. Pas un bout de carton ne doit traîner."),
+			TEXT("Impeccable, même pas une agrafe par terre !"),
+			TEXT("Et qui va ramasser tous ces cartons ? Moi ?"),
+			TEXT("N'oubliez pas de reprendre les emballages !")));
+		L.Add(C(TEXT("Paul Ochon"), Part, Propre,
+			TEXT("Maniaque du rangement et du compost."),
+			TEXT("Propre et net, j'adore."),
+			TEXT("Des cartons partout, quelle pollution !"),
+			TEXT("Les emballages vont au recyclage, merci.")));
+		L.Add(C(TEXT("Thérèse Ponsable"), Part, Ponctuel | Propre,
+			TEXT("Très responsable. Attend la même chose de vous."),
+			TEXT("Travail responsable, je valide."),
+			TEXT("Irresponsable ! En retard et sale !"),
+			TEXT("Je note l'heure d'arrivée, vous savez.")));
+		L.Add(C(TEXT("Agathe Zeblouse"), Part, Perfectionniste,
+			TEXT("Ne supporte pas qu'on visse un boulon au tournevis."),
+			TEXT("Montage parfait, pas un seul faux pas."),
+			TEXT("J'ai vu quelqu'un utiliser un marteau sur une vis !"),
+			TEXT("Je vous regarde monter, utilisez les bons outils.")));
+		L.Add(C(TEXT("Jacques Célère"), Part, Ponctuel,
+			TEXT("Toujours pressé. Accélère, accélère !"),
+			TEXT("Rapide ! J'adore la vitesse !"),
+			TEXT("Trop lent ! Il fallait accélérer !"),
+			TEXT("Accélérez, accélérez !")));
+		L.Add(C(TEXT("Sam Suffit"), Part, Soigneux | Perfectionniste | Maniaque,
+			TEXT("Dit « ça me suffit », mais rien ne lui suffit jamais."),
+			TEXT("Bon, ça me suffit. Vraiment. C'est rare."),
+			TEXT("Non, ça ne me suffit pas du tout."),
+			TEXT("Ce qui me suffirait ? La perfection.")));
+		L.Add(C(TEXT("Guy Tare"), Part, 0,
+			TEXT("Musicien. Veut juste un endroit pour poser sa guitare."),
+			TEXT("Ça mérite une chanson !"),
+			TEXT("Ça sonne faux tout ça..."),
+			TEXT("Je vous joue un petit air pendant que vous montez ?")));
+		L.Add(C(TEXT("Djamal Partout"), Part, Soigneux,
+			TEXT("A mal au dos, ne peut rien porter. Comptez sur vous."),
+			TEXT("Merci, mon dos vous remercie aussi."),
+			TEXT("Rien que de voir ces cartons cabossés, j'ai mal."),
+			TEXT("Aïe, rien que de vous voir porter ça j'ai mal.")));
+
+		// ---- Entreprises ----
+		L.Add(C(TEXT("Assis-Stance & Cie"), Ent, 0,
+			TEXT("Centre d'appels. Il leur faut de quoi s'asseoir."),
+			TEXT("Merci, nos conseillers sont enfin assis !"),
+			TEXT("Nous allons devoir rappeler le service client."),
+			TEXT("Ne quittez pas, votre installation est importante pour nous.")));
+		L.Add(C(TEXT("Start-Upé SAS"), Ent, Ponctuel,
+			TEXT("Start-up stupéfaite par sa propre croissance. Lève des fonds demain."),
+			TEXT("Disruptif ! On vous met dans le pitch deck."),
+			TEXT("Pas assez agile. On pivote vers un autre livreur."),
+			TEXT("Les investisseurs arrivent, il faut que ce soit prêt !")));
+		L.Add(C(TEXT("Open Space Odyssée"), Ent, Maniaque,
+			TEXT("Agence de design. Chaque bureau est aligné au laser."),
+			TEXT("Alignement parfait. 2001 étoiles."),
+			TEXT("Ce bureau casse toute la symétrie de l'open space."),
+			TEXT("Notre architecte a tout planifié au millimètre.")));
+		L.Add(C(TEXT("Cabinet Dent-Cœur"), Ent, Propre,
+			TEXT("Dentistes. Hygiène irréprochable exigée."),
+			TEXT("Propre comme un sourire tout neuf !"),
+			TEXT("Ça me donne mal aux dents tout ce désordre."),
+			TEXT("Pas de poussière dans le cabinet, s'il vous plaît.")));
+		L.Add(C(TEXT("Avocats Vocaux & Associés"), Ent, Perfectionniste | Ponctuel,
+			TEXT("Cabinet d'avocats bavards. Tout retard sera plaidé."),
+			TEXT("Rien à plaider, affaire classée !"),
+			TEXT("Objection ! Travail bâclé et en retard !"),
+			TEXT("Nous facturons à la minute, vous aussi ?")));
+		L.Add(C(TEXT("Compta Bilité SARL"), Ent, Perfectionniste,
+			TEXT("Expert-comptables. Comptent chaque vis."),
+			TEXT("Le bilan est positif !"),
+			TEXT("Vos erreurs passent en pertes et profits."),
+			TEXT("Nous comptons chaque erreur, vous savez.")));
+		L.Add(C(TEXT("Agence Immo Bile"), Ent, Maniaque | Propre,
+			TEXT("Agence immobilière qui fait visiter ses bureaux cet après-midi."),
+			TEXT("Prêt pour les visites, merci !"),
+			TEXT("Ça me fait une bile pas possible !"),
+			TEXT("Les visiteurs arrivent bientôt, tout doit être nickel.")));
+		L.Add(C(TEXT("La Boîte à Meeting"), Ent, 0,
+			TEXT("Organise des réunions pour décider des prochaines réunions."),
+			TEXT("Parfait, on fera une réunion pour vous féliciter."),
+			TEXT("On va organiser une réunion de crise..."),
+			TEXT("On est en réunion, faites comme chez vous.")));
+		L.Add(C(TEXT("Perfection & Fils"), Ent, Ponctuel | Soigneux | Perfectionniste | Maniaque | Propre,
+			TEXT("Le client le plus redouté de la ville. Tout doit être parfait."),
+			TEXT("Mon père serait fier de vous. Et il est difficile."),
+			TEXT("Mon père n'aurait jamais toléré ça."),
+			TEXT("Chez nous, l'erreur n'est pas une option.")));
+		return L;
+	}
+
+	TArray<FHouseDef> BuildHouses()
+	{
+		TArray<FHouseDef> L;
+		auto H = [&L](float X, float Y, float Yaw, EClientKind Kind, float Depth, float Width, FLinearColor Wall, FLinearColor Roof, const TCHAR* Address)
+		{
+			FHouseDef D;
+			D.Location = FVector(X, Y, 0.f);
+			D.Yaw = Yaw;
+			D.Kind = Kind;
+			D.Depth = Depth;
+			D.Width = Width;
+			D.WallColor = Wall;
+			D.RoofColor = Roof;
+			D.Address = Address;
+			L.Add(D);
+		};
+		const EClientKind Part = EClientKind::Particulier;
+		const EClientKind Ent = EClientKind::Entreprise;
+		H(4500.f, 2400.f, -90.f, Part, 1000.f, 1200.f, SRGB(240, 226, 196), SRGB(170, 70, 50), TEXT("3 rue du Tournevis"));
+		H(8000.f, 2400.f, -90.f, Part, 1000.f, 1200.f, SRGB(196, 220, 236), SRGB(70, 70, 80), TEXT("7 rue du Tournevis"));
+		H(4500.f, -2400.f, 90.f, Part, 1000.f, 1200.f, SRGB(244, 206, 170), SRGB(120, 60, 40), TEXT("4 rue du Tournevis"));
+		H(8000.f, -2400.f, 90.f, Part, 1000.f, 1200.f, SRGB(214, 236, 200), SRGB(150, 80, 50), TEXT("8 rue du Tournevis"));
+		H(13500.f, 5000.f, 180.f, Part, 1000.f, 1200.f, SRGB(236, 200, 214), SRGB(90, 60, 70), TEXT("12 allée des Chevilles"));
+		H(9500.f, -6000.f, 0.f, Part, 1000.f, 1200.f, SRGB(250, 240, 210), SRGB(60, 90, 120), TEXT("5 allée des Chevilles"));
+		H(15500.f, 2600.f, -90.f, Ent, 1400.f, 1800.f, SRGB(180, 186, 196), SRGB(50, 54, 60), TEXT("1 avenue de la Clé Allen"));
+		H(15500.f, -2700.f, 90.f, Ent, 1400.f, 1800.f, SRGB(160, 176, 190), SRGB(40, 44, 52), TEXT("2 avenue de la Clé Allen"));
+		H(13700.f, -6000.f, 180.f, Ent, 1400.f, 1800.f, SRGB(200, 190, 170), SRGB(60, 50, 40), TEXT("14 boulevard du Carton"));
+		return L;
+	}
+}
+
+const TArray<FFurnitureDef>& LivreurData::GetFurniture()
+{
+	static const TArray<FFurnitureDef> List = BuildFurniture();
+	return List;
+}
+
+const FFurnitureDef* LivreurData::FindFurniture(FName Id)
+{
+	for (const FFurnitureDef& D : GetFurniture())
+	{
+		if (D.Id == Id)
+		{
+			return &D;
+		}
+	}
+	return nullptr;
+}
+
+const TArray<FClientDef>& LivreurData::GetClients()
+{
+	static const TArray<FClientDef> List = BuildClients();
+	return List;
+}
+
+const FClientDef* LivreurData::GetClient(int32 Index)
+{
+	const TArray<FClientDef>& L = GetClients();
+	return L.IsValidIndex(Index) ? &L[Index] : nullptr;
+}
+
+const TArray<FHouseDef>& LivreurData::GetHouses()
+{
+	static const TArray<FHouseDef> List = BuildHouses();
+	return List;
+}
+
+const TArray<FLinearColor>& LivreurData::SkinPalette()
+{
+	static const TArray<FLinearColor> L = {
+		SRGB(255, 224, 196), SRGB(240, 196, 160), SRGB(222, 170, 130), SRGB(190, 130, 90),
+		SRGB(150, 98, 62), SRGB(110, 70, 44), SRGB(76, 48, 30)
+	};
+	return L;
+}
+
+const TArray<FLinearColor>& LivreurData::ClothPalette()
+{
+	static const TArray<FLinearColor> L = {
+		SRGB(230, 110, 20), SRGB(210, 40, 40), SRGB(240, 200, 30), SRGB(60, 160, 60),
+		SRGB(30, 110, 200), SRGB(20, 40, 90), SRGB(120, 60, 170), SRGB(240, 120, 170),
+		SRGB(240, 240, 240), SRGB(120, 120, 120), SRGB(30, 30, 30), SRGB(120, 80, 50)
+	};
+	return L;
+}
+
+int32 LivreurData::NumHatTypes() { return 6; }
+FString LivreurData::HatName(int32 Type)
+{
+	static const TCHAR* Names[] = { TEXT("Aucun"), TEXT("Casquette"), TEXT("Casque de chantier"), TEXT("Bonnet"), TEXT("Haut-de-forme"), TEXT("Bob") };
+	return Names[FMath::Clamp(Type, 0, 5)];
+}
+
+int32 LivreurData::NumAccessories() { return 5; }
+FString LivreurData::AccessoryName(int32 Type)
+{
+	static const TCHAR* Names[] = { TEXT("Aucun"), TEXT("Lunettes"), TEXT("Moustache"), TEXT("Barbe"), TEXT("Nez de clown") };
+	return Names[FMath::Clamp(Type, 0, 4)];
+}
+
+int32 LivreurData::NumBodyTypes() { return 3; }
+FString LivreurData::BodyName(int32 Type)
+{
+	static const TCHAR* Names[] = { TEXT("Mince"), TEXT("Normale"), TEXT("Costaud") };
+	return Names[FMath::Clamp(Type, 0, 2)];
+}
+
+FLivreurAppearance LivreurData::MakeRandomAppearance(FRandomStream& Stream)
+{
+	FLivreurAppearance A;
+	const TArray<FLinearColor>& Skins = SkinPalette();
+	const TArray<FLinearColor>& Cloth = ClothPalette();
+	A.SkinColor = Skins[Stream.RandRange(0, Skins.Num() - 1)];
+	A.ShirtColor = Cloth[Stream.RandRange(0, Cloth.Num() - 1)];
+	A.PantsColor = Cloth[Stream.RandRange(0, Cloth.Num() - 1)];
+	A.HatColor = Cloth[Stream.RandRange(0, Cloth.Num() - 1)];
+	A.HatType = (uint8)Stream.RandRange(0, NumHatTypes() - 1);
+	A.FaceAccessory = (uint8)Stream.RandRange(0, NumAccessories() - 1);
+	A.BodyType = (uint8)Stream.RandRange(0, NumBodyTypes() - 1);
+	return A;
+}
+
+FLivreurAppearance LivreurData::MakeClientAppearance(int32 ClientIndex)
+{
+	FRandomStream Stream(ClientIndex * 7919 + 131);
+	FLivreurAppearance A = MakeRandomAppearance(Stream);
+	if (const FClientDef* Def = GetClient(ClientIndex))
+	{
+		A.Name = Def->Name;
+		if (Def->Kind == EClientKind::Entreprise)
+		{
+			// Tenue de bureau : costume sombre, chemise claire
+			A.ShirtColor = SRGB(40, 44, 60);
+			A.PantsColor = SRGB(30, 32, 40);
+			if (A.HatType == 2 || A.HatType == 5) { A.HatType = 0; }
+		}
+		if (CountDemands(Def->Demands) >= 2)
+		{
+			A.FaceAccessory = 1; // les clients très exigeants portent des lunettes pour tout inspecter
+		}
+	}
+	return A;
+}
+
+FString LivreurData::GetToolName(ELivreurTool Tool)
+{
+	switch (Tool)
+	{
+	case ELivreurTool::Mains:     return TEXT("Mains");
+	case ELivreurTool::Cutter:    return TEXT("Cutter");
+	case ELivreurTool::Tournevis: return TEXT("Tournevis");
+	case ELivreurTool::CleAllen:  return TEXT("Clé Allen");
+	case ELivreurTool::Marteau:   return TEXT("Marteau");
+	default:                      return TEXT("?");
+	}
+}
+
+FString LivreurData::GetStepText(const FFurniturePartDef& Part, int32 StepIndex)
+{
+	const int32 V = StepIndex % 3;
+	const FString& N = Part.Name;
+	switch (Part.Tool)
+	{
+	case ELivreurTool::Mains:
+		if (V == 0) return FString(TEXT("Emboîter ")) + N + TEXT(" dans les rainures");
+		if (V == 1) return FString(TEXT("Poser ")) + N + TEXT(" en place, sans forcer");
+		return FString(TEXT("Clipser ")) + N;
+	case ELivreurTool::Tournevis:
+		if (V == 0) return FString(TEXT("Fixer ")) + N + TEXT(" avec les vis cruciformes");
+		if (V == 1) return FString(TEXT("Visser les charnières de ")) + N;
+		return FString(TEXT("Serrer les petites vis à tête cruciforme de ")) + N;
+	case ELivreurTool::CleAllen:
+		if (V == 0) return FString(TEXT("Serrer ")) + N + TEXT(" avec les vis à six pans creux");
+		if (V == 1) return FString(TEXT("Boulonner ")) + N + TEXT(" (empreinte hexagonale)");
+		return FString(TEXT("Fixer ")) + N + TEXT(" avec les boulons hexagonaux");
+	case ELivreurTool::Marteau:
+		if (V == 0) return FString(TEXT("Enfoncer les chevilles en bois de ")) + N;
+		if (V == 1) return FString(TEXT("Clouer ")) + N;
+		return FString(TEXT("Tapoter ")) + N + TEXT(" pour l'enfoncer à fond");
+	default:
+		return FString(TEXT("Ouvrir ")) + N;
+	}
+}
+
+const TArray<int32>& LivreurData::AllDemandFlags()
+{
+	static const TArray<int32> L = { LivreurDemand::Ponctuel, LivreurDemand::Soigneux, LivreurDemand::Perfectionniste, LivreurDemand::Maniaque, LivreurDemand::Propre };
+	return L;
+}
+
+FString LivreurData::GetDemandName(int32 Flag)
+{
+	switch (Flag)
+	{
+	case LivreurDemand::Ponctuel:        return TEXT("Ponctuel");
+	case LivreurDemand::Soigneux:        return TEXT("Soigneux");
+	case LivreurDemand::Perfectionniste: return TEXT("Perfectionniste");
+	case LivreurDemand::Maniaque:        return TEXT("Maniaque");
+	case LivreurDemand::Propre:          return TEXT("Propre");
+	default:                             return TEXT("");
+	}
+}
+
+FString LivreurData::GetDemandDescription(int32 Flag)
+{
+	switch (Flag)
+	{
+	case LivreurDemand::Ponctuel:        return TEXT("Le délai doit être respecté");
+	case LivreurDemand::Soigneux:        return TEXT("Les cartons doivent arriver intacts");
+	case LivreurDemand::Perfectionniste: return TEXT("Aucune erreur d'outil au montage");
+	case LivreurDemand::Maniaque:        return TEXT("Placement précis, sans aimantation");
+	case LivreurDemand::Propre:          return TEXT("Aucun emballage laissé sur place");
+	default:                             return TEXT("");
+	}
+}
+
+FString LivreurData::DescribeDemands(int32 Demands)
+{
+	TArray<FString> Names;
+	for (int32 Flag : AllDemandFlags())
+	{
+		if (Demands & Flag)
+		{
+			Names.Add(GetDemandName(Flag));
+		}
+	}
+	return Names.Num() > 0 ? FString::Join(Names, TEXT(", ")) : FString(TEXT("Aucune (client cool)"));
+}
+
+int32 LivreurData::CountDemands(int32 Demands)
+{
+	int32 Count = 0;
+	for (int32 Flag : AllDemandFlags())
+	{
+		if (Demands & Flag) { ++Count; }
+	}
+	return Count;
+}
+
+FVector LivreurData::GetCartonSize(ECartonSize Size)
+{
+	switch (Size)
+	{
+	case ECartonSize::Petit: return FVector(60.f, 45.f, 30.f);
+	case ECartonSize::Moyen: return FVector(90.f, 60.f, 38.f);
+	default:                 return FVector(125.f, 80.f, 26.f);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Plan de la ville
+// ---------------------------------------------------------------------------
+
+FVector LivreurLayout::DepotCenter() { return FVector(0.f, -2700.f, 0.f); }
+FVector LivreurLayout::DepotDeliveryPoint() { return FVector(0.f, -1900.f, 0.f); }
+FTransform LivreurLayout::TruckParking() { return FTransform(FRotator(0.f, 90.f, 0.f), FVector(0.f, -1150.f, 150.f)); }
+FTransform LivreurLayout::BoardTransform() { return FTransform(FRotator(0.f, 0.f, 0.f), FVector(-1585.f, -2500.f, 0.f)); }
+FTransform LivreurLayout::DumpsterTransform() { return FTransform(FRotator(0.f, 180.f, 0.f), FVector(2000.f, -1450.f, 0.f)); }
+
+FVector LivreurLayout::CartonSpawnLocation(int32 Index)
+{
+	const int32 Col = Index % 5;
+	const int32 Row = Index / 5;
+	return FVector(-450.f + Col * 200.f, -2250.f - Row * 200.f, 5.f);
+}
+
+FTransform LivreurLayout::PlayerSpawn(int32 Index)
+{
+	const int32 I = Index % 4;
+	return FTransform(FRotator(0.f, 90.f, 0.f), FVector(-300.f + I * 200.f, -1950.f, 110.f));
+}
+
+bool LivreurLayout::IsNearDepot(const FVector& Location)
+{
+	const FVector C = DepotCenter();
+	return FMath::Abs(Location.X - C.X) < 2200.f && Location.Y < -700.f && Location.Y > C.Y - 1200.f;
+}
+
+FTransform LivreurLayout::MenuPreviewTransform() { return FTransform(FRotator(0.f, 0.f, 0.f), FVector(0.f, -1300.f, 0.f)); }
+FTransform LivreurLayout::MenuCameraTransform()
+{
+	const FVector CamLoc(330.f, -1150.f, 145.f);
+	const FVector LookAt(0.f, -1150.f, 105.f);
+	return FTransform((LookAt - CamLoc).Rotation(), CamLoc);
+}
+FTransform LivreurLayout::MenuTruckTransform() { return FTransform(FRotator(0.f, 70.f, 0.f), FVector(-650.f, -1600.f, 150.f)); }

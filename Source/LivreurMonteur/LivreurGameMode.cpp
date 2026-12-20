@@ -1,0 +1,857 @@
+﻿#include "LivreurGameMode.h"
+#include "LivreurMonteur.h"
+#include "LivreurGameState.h"
+#include "LivreurPlayerState.h"
+#include "LivreurPlayerController.h"
+#include "LivreurCharacter.h"
+#include "LivreurHUD.h"
+#include "LivreurGameInstance.h"
+#include "LivreurData.h"
+#include "LivreurStatics.h"
+#include "LivreurWorldBuilder.h"
+#include "DepotActor.h"
+#include "OrderBoard.h"
+#include "Dumpster.h"
+#include "ClientHouse.h"
+#include "DeliveryTruck.h"
+#include "CartonActor.h"
+#include "FurnitureActor.h"
+#include "PackagingActor.h"
+#include "PlacementMarker.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+
+namespace
+{
+	const FLinearColor ColInfo(0.85f, 0.9f, 1.f);
+	const FLinearColor ColGood(0.35f, 1.f, 0.45f);
+	const FLinearColor ColWarn(1.f, 0.65f, 0.15f);
+	const FLinearColor ColBad(1.f, 0.3f, 0.25f);
+	const FLinearColor ColClient(1.f, 0.55f, 0.85f);
+}
+
+ALivreurGameMode::ALivreurGameMode()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 1.f;
+	DefaultPawnClass = ALivreurCharacter::StaticClass();
+	PlayerControllerClass = ALivreurPlayerController::StaticClass();
+	PlayerStateClass = ALivreurPlayerState::StaticClass();
+	GameStateClass = ALivreurGameState::StaticClass();
+	HUDClass = ALivreurHUD::StaticClass();
+	bUseSeamlessTravel = false;
+}
+
+ALivreurGameState* ALivreurGameMode::GetLivreurGameState() const
+{
+	return GetGameState<ALivreurGameState>();
+}
+
+void ALivreurGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	SpawnWorld();
+	LoadCareer();
+	RefillContracts();
+}
+
+void ALivreurGameMode::SpawnWorld()
+{
+	UWorld* World = GetWorld();
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	World->SpawnActor<ALivreurWorldBuilder>(ALivreurWorldBuilder::StaticClass(), FTransform::Identity, Params);
+	World->SpawnActor<ADepotActor>(ADepotActor::StaticClass(), FTransform(LivreurLayout::DepotCenter()), Params);
+	World->SpawnActor<AOrderBoard>(AOrderBoard::StaticClass(), LivreurLayout::BoardTransform(), Params);
+	World->SpawnActor<ADumpster>(ADumpster::StaticClass(), LivreurLayout::DumpsterTransform(), Params);
+
+	const TArray<FHouseDef>& Defs = LivreurData::GetHouses();
+	for (int32 i = 0; i < Defs.Num(); ++i)
+	{
+		const FTransform T(FRotator(0.f, Defs[i].Yaw, 0.f), Defs[i].Location);
+		AClientHouse* House = World->SpawnActorDeferred<AClientHouse>(AClientHouse::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (House)
+		{
+			House->InitHouse(i);
+			House->FinishSpawning(T);
+			Houses.Add(House);
+		}
+	}
+
+	Truck = World->SpawnActor<ADeliveryTruck>(ADeliveryTruck::StaticClass(), LivreurLayout::TruckParking(), Params);
+}
+
+void ALivreurGameMode::RestartPlayer(AController* NewPlayer)
+{
+	if (!NewPlayer || NewPlayer->IsPendingKillPending())
+	{
+		return;
+	}
+	RestartPlayerAtTransform(NewPlayer, LivreurLayout::PlayerSpawn(SpawnCounter++));
+}
+
+void ALivreurGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+	if (GetNetMode() != NM_Standalone && NumPlayers > 1)
+	{
+		NotifyAll(TEXT("Un nouveau collègue rejoint l'équipe !"), ColGood);
+	}
+}
+
+void ALivreurGameMode::Logout(AController* Exiting)
+{
+	if (const APlayerState* PS = Exiting ? Exiting->GetPlayerState<APlayerState>() : nullptr)
+	{
+		NotifyAll(FString::Printf(TEXT("%s a quitté la partie."), *PS->GetPlayerName()), ColWarn);
+	}
+	Super::Logout(Exiting);
+}
+
+// ---------------------------------------------------------------------------
+// Messages
+// ---------------------------------------------------------------------------
+
+void ALivreurGameMode::NotifyAll(const FString& Message, const FLinearColor& Color)
+{
+	if (ALivreurGameState* GS = GetLivreurGameState())
+	{
+		GS->MulticastNotify(Message, Color);
+	}
+}
+
+void ALivreurGameMode::ClientSays(const FString& Line)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS || !GS->Active.IsValid())
+	{
+		return;
+	}
+	if (const FClientDef* Client = LivreurData::GetClient(GS->Active.ClientIndex))
+	{
+		NotifyAll(FString::Printf(TEXT("%s : « %s »"), *Client->Name, *Line), ColClient);
+	}
+}
+
+void ALivreurGameMode::AddMoney(int32 Amount, const FString& Reason)
+{
+	if (ALivreurGameState* GS = GetLivreurGameState())
+	{
+		GS->Money += Amount;
+		NotifyAll(FString::Printf(TEXT("%s : %+d €"), *Reason, Amount), ColGood);
+		SaveCareer();
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Commandes
+// ---------------------------------------------------------------------------
+
+FLivreurContract ALivreurGameMode::GenerateContract()
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	const TArray<FClientDef>& Clients = LivreurData::GetClients();
+	const TArray<FHouseDef>& HouseDefs = LivreurData::GetHouses();
+	const int32 Level = GS ? GS->CompletedContracts : 0;
+
+	// Les clients très exigeants n'apparaissent qu'avec un peu d'expérience
+	const int32 MaxDemands = Level < 2 ? 1 : (Level < 5 ? 2 : 5);
+	int32 ClientIndex = 0;
+	for (int32 Try = 0; Try < 50; ++Try)
+	{
+		ClientIndex = FMath::RandRange(0, Clients.Num() - 1);
+		if (LivreurData::CountDemands(Clients[ClientIndex].Demands) > MaxDemands)
+		{
+			continue;
+		}
+		bool bDuplicate = GS && GS->Active.IsValid() && GS->Active.ClientIndex == ClientIndex;
+		if (GS)
+		{
+			for (const FLivreurContract& C : GS->Available)
+			{
+				bDuplicate |= (C.ClientIndex == ClientIndex);
+			}
+		}
+		if (!bDuplicate)
+		{
+			break;
+		}
+	}
+	const FClientDef& Client = Clients[ClientIndex];
+
+	// Maison du bon type, de préférence libre
+	TArray<int32> Candidates;
+	for (int32 i = 0; i < HouseDefs.Num(); ++i)
+	{
+		if (HouseDefs[i].Kind != Client.Kind) { continue; }
+		bool bUsed = GS && GS->Active.IsValid() && GS->Active.HouseIndex == i;
+		if (GS)
+		{
+			for (const FLivreurContract& C : GS->Available) { bUsed |= (C.HouseIndex == i); }
+		}
+		if (!bUsed) { Candidates.Add(i); }
+	}
+	if (Candidates.Num() == 0)
+	{
+		for (int32 i = 0; i < HouseDefs.Num(); ++i)
+		{
+			if (HouseDefs[i].Kind == Client.Kind && !(GS && GS->Active.IsValid() && GS->Active.HouseIndex == i)) { Candidates.Add(i); }
+		}
+	}
+
+	FLivreurContract C;
+	C.Id = ++ContractCounter;
+	C.ClientIndex = ClientIndex;
+	C.HouseIndex = Candidates.Num() > 0 ? Candidates[FMath::RandRange(0, Candidates.Num() - 1)] : 0;
+	C.Demands = Client.Demands;
+
+	// Meubles adaptés au type de client
+	TArray<const FFurnitureDef*> Pool;
+	for (const FFurnitureDef& F : LivreurData::GetFurniture())
+	{
+		if ((Client.Kind == EClientKind::Entreprise && F.bOffice) || (Client.Kind == EClientKind::Particulier && F.bHome))
+		{
+			Pool.Add(&F);
+		}
+	}
+	int32 NumItems = FMath::Clamp(1 + Level / 2 + FMath::RandRange(0, 1), 1, Client.Kind == EClientKind::Entreprise ? 5 : 4);
+	if (Client.Kind == EClientKind::Entreprise)
+	{
+		NumItems = FMath::Max(2, NumItems);
+	}
+	int32 Cartons = 0;
+	int32 Price = 0;
+	for (int32 i = 0; i < NumItems && Pool.Num() > 0; ++i)
+	{
+		const FFurnitureDef* F = Pool[FMath::RandRange(0, Pool.Num() - 1)];
+		if (Cartons + F->NumCartons > 14)
+		{
+			break;
+		}
+		C.Items.Add(F->Id);
+		Cartons += F->NumCartons;
+		Price += F->Price;
+	}
+	if (C.Items.Num() == 0 && Pool.Num() > 0)
+	{
+		C.Items.Add(Pool[0]->Id);
+		Price = Pool[0]->Price;
+		Cartons = Pool[0]->NumCartons;
+	}
+
+	float PartCount = 0.f;
+	for (const FName& Id : C.Items)
+	{
+		if (const FFurnitureDef* F = LivreurData::FindFurniture(Id)) { PartCount += F->Parts.Num(); }
+	}
+	const float Distance = FVector::Dist(HouseDefs[C.HouseIndex].Location, LivreurLayout::DepotCenter());
+	C.TimeLimit = 120.f + Distance / 1500.f * 2.f + Cartons * 25.f + PartCount * 7.f;
+	C.TimeLimit = FMath::RoundToFloat(C.TimeLimit / 15.f) * 15.f;
+	C.Reward = FMath::RoundToInt(Price * (1.f + 0.25f * LivreurData::CountDemands(C.Demands)) + 30.f);
+	return C;
+}
+
+void ALivreurGameMode::RefillContracts()
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS)
+	{
+		return;
+	}
+	while (GS->Available.Num() < 3)
+	{
+		GS->Available.Add(GenerateContract());
+	}
+	GS->ForceNetUpdate();
+}
+
+bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS)
+	{
+		return false;
+	}
+	if (GS->Active.IsValid())
+	{
+		if (By) { By->NotifyOwner(TEXT("Une commande est déjà en cours !"), ColWarn); }
+		return false;
+	}
+	if (!GS->Available.IsValidIndex(Index) || !Houses.IsValidIndex(GS->Available[Index].HouseIndex))
+	{
+		return false;
+	}
+
+	FLivreurContract C = GS->Available[Index];
+	GS->Available.RemoveAt(Index);
+	C.StartServerTime = (float)GS->GetServerWorldTimeSeconds();
+	GS->Active = C;
+	bWarnedHalf = bWarnedLate = false;
+
+	AClientHouse* House = Houses[C.HouseIndex];
+	ClearHouse(House);
+	House->SetClient(C.ClientIndex);
+
+	UWorld* World = GetWorld();
+	int32 CartonSlot = 0;
+	for (int32 Item = 0; Item < C.Items.Num(); ++Item)
+	{
+		const FFurnitureDef* Def = LivreurData::FindFurniture(C.Items[Item]);
+		if (!Def) { continue; }
+
+		const FTransform MarkerT = House->GetSlotTransform(Item, *Def);
+		if (APlacementMarker* Marker = World->SpawnActorDeferred<APlacementMarker>(APlacementMarker::StaticClass(), MarkerT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Marker->InitMarker(C.Id, Def->Id, C.Has(LivreurDemand::Maniaque));
+			Marker->FinishSpawning(MarkerT);
+		}
+
+		for (int32 Carton = 0; Carton < Def->NumCartons; ++Carton)
+		{
+			const FTransform CartonT(FRotator(0.f, 0.f, 0.f), LivreurLayout::CartonSpawnLocation(CartonSlot++));
+			if (ACartonActor* Box = World->SpawnActorDeferred<ACartonActor>(ACartonActor::StaticClass(), CartonT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+			{
+				Box->InitCarton(C.Id, Def->Id, Item, Carton, Def->NumCartons);
+				Box->FinishSpawning(CartonT);
+			}
+		}
+	}
+
+	RefillContracts();
+	GS->ForceNetUpdate();
+
+	const FClientDef* Client = LivreurData::GetClient(C.ClientIndex);
+	const FHouseDef& HouseDef = LivreurData::GetHouses()[C.HouseIndex];
+	NotifyAll(FString::Printf(TEXT("Commande acceptée par %s : %d colis à livrer chez %s, %s."),
+		By ? *By->GetDisplayName() : TEXT("l'équipe"), CartonSlot, Client ? *Client->Name : TEXT("?"), *HouseDef.Address), ColGood);
+	NotifyAll(TEXT("Chargez les cartons de la zone de préparation dans le camion !"), ColInfo);
+	if (Client && C.Demands != 0)
+	{
+		NotifyAll(FString::Printf(TEXT("Client exigeant — %s"), *LivreurData::DescribeDemands(C.Demands)), ColWarn);
+		ClientSays(Client->Complaint);
+	}
+	return true;
+}
+
+void ALivreurGameMode::AbandonContract(const FString& ByName)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS || !GS->Active.IsValid())
+	{
+		return;
+	}
+	const FLivreurContract C = GS->Active;
+	if (const FClientDef* Client = LivreurData::GetClient(C.ClientIndex))
+	{
+		ClientSays(Client->AngryQuote);
+	}
+	ClearContractActors(C.Id, true);
+	if (Houses.IsValidIndex(C.HouseIndex))
+	{
+		Houses[C.HouseIndex]->SetClient(-1);
+	}
+	GS->Active = FLivreurContract();
+	GS->Reputation = FMath::Clamp(GS->Reputation - 0.3f, 0.f, 5.f);
+	RefillContracts();
+	GS->ForceNetUpdate();
+	NotifyAll(FString::Printf(TEXT("Commande abandonnée%s%s. Réputation -0.3"), ByName.IsEmpty() ? TEXT("") : TEXT(" par "), *ByName), ColBad);
+	SaveCareer();
+}
+
+void ALivreurGameMode::ClearContractActors(int32 ContractId, bool bKeepDelivered)
+{
+	TArray<AActor*> ToDestroy;
+	for (TActorIterator<ACarryableActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ContractId != ContractId || Cast<APackagingActor>(*It)) { continue; }
+		if (const AFurnitureActor* F = Cast<AFurnitureActor>(*It))
+		{
+			if (bKeepDelivered && F->IsDelivered()) { continue; }
+		}
+		ToDestroy.Add(*It);
+	}
+	for (TActorIterator<APlacementMarker> It(GetWorld()); It; ++It)
+	{
+		if (It->GetContractId() == ContractId) { ToDestroy.Add(*It); }
+	}
+	for (AActor* A : ToDestroy)
+	{
+		ACarryableActor* Item = Cast<ACarryableActor>(A);
+		if (Item && Item->Carrier)
+		{
+			Item->Carrier->Server_ReleaseCarried();
+		}
+		if (Item && Item->InTruck)
+		{
+			Item->InTruck->RemoveCargo(Item);
+		}
+		A->Destroy();
+	}
+}
+
+void ALivreurGameMode::ClearHouse(AClientHouse* House)
+{
+	if (!House)
+	{
+		return;
+	}
+	// Les meubles d'une ancienne livraison et les emballages oubliés disparaissent quand un nouveau client emménage.
+	TArray<AActor*> ToDestroy;
+	for (TActorIterator<ACarryableActor> It(GetWorld()); It; ++It)
+	{
+		if (It->GetItemState() == EItemState::Porte || It->GetItemState() == EItemState::DansCamion) { continue; }
+		if (House->IsInside(It->GetActorLocation()))
+		{
+			ToDestroy.Add(*It);
+		}
+	}
+	for (AActor* A : ToDestroy)
+	{
+		A->Destroy();
+	}
+}
+
+AClientHouse* ALivreurGameMode::GetActiveHouse() const
+{
+	const ALivreurGameState* GS = GetLivreurGameState();
+	if (GS && GS->Active.IsValid() && Houses.IsValidIndex(GS->Active.HouseIndex))
+	{
+		return Houses[GS->Active.HouseIndex];
+	}
+	return nullptr;
+}
+
+TArray<APlacementMarker*> ALivreurGameMode::GetMarkers(int32 ContractId) const
+{
+	TArray<APlacementMarker*> Out;
+	for (TActorIterator<APlacementMarker> It(GetWorld()); It; ++It)
+	{
+		if (It->GetContractId() == ContractId) { Out.Add(*It); }
+	}
+	return Out;
+}
+
+AFurnitureActor* ALivreurGameMode::FindFurniture(int32 ContractId, int32 ItemIndex) const
+{
+	for (TActorIterator<AFurnitureActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ContractId == ContractId && It->GetItemIndex() == ItemIndex) { return *It; }
+	}
+	return nullptr;
+}
+
+// ---------------------------------------------------------------------------
+// Déballage, montage, installation
+// ---------------------------------------------------------------------------
+
+void ALivreurGameMode::UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!Carton || !GS)
+	{
+		return;
+	}
+	if (!GS->Active.IsValid() || Carton->ContractId != GS->Active.Id)
+	{
+		if (By) { By->NotifyOwner(TEXT("Ce carton ne fait pas partie de la commande en cours."), ColWarn); }
+		return;
+	}
+	AClientHouse* House = GetActiveHouse();
+	if (!House || !House->IsInside(Carton->GetActorLocation()))
+	{
+		if (By) { By->NotifyOwner(TEXT("On ouvre les cartons chez le client, pas ici !"), ColWarn); }
+		return;
+	}
+	const FFurnitureDef* Def = LivreurData::FindFurniture(Carton->GetFurnitureId());
+	if (!Def)
+	{
+		return;
+	}
+
+	const FTransform T = Carton->GetActorTransform();
+	AFurnitureActor* Kit = FindFurniture(Carton->ContractId, Carton->GetItemIndex());
+	if (!Kit)
+	{
+		const FTransform KitT(FRotator(0.f, T.Rotator().Yaw, 0.f), T.GetLocation());
+		Kit = GetWorld()->SpawnActorDeferred<AFurnitureActor>(AFurnitureActor::StaticClass(), KitT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (Kit)
+		{
+			Kit->InitFurniture(Carton->ContractId, Def->Id, Carton->GetItemIndex(), Def->NumCartons);
+			Kit->FinishSpawning(KitT);
+		}
+	}
+	if (Kit)
+	{
+		Kit->AddCarton(Carton->GetDamage());
+	}
+
+	// Les emballages restent sur place...
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector PackLoc = T.GetLocation() + FRotator(0.f, T.Rotator().Yaw + 90.f, 0.f).Vector() * 90.f;
+	if (APackagingActor* Pack = GetWorld()->SpawnActor<APackagingActor>(APackagingActor::StaticClass(), FTransform(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), PackLoc), Params))
+	{
+		Pack->ContractId = Carton->ContractId;
+	}
+
+	if (By && Carton->GetDamage() > 25.f)
+	{
+		By->NotifyOwner(TEXT("Aïe... ce carton a bien souffert pendant le trajet."), ColWarn);
+	}
+	Carton->Destroy();
+
+	if (Kit && By)
+	{
+		if (Kit->IsReadyToAssemble())
+		{
+			By->NotifyOwner(FString::Printf(TEXT("Kit %s prêt : choisissez le bon outil (1-5) et maintenez le clic gauche."), *Def->Name), ColInfo);
+		}
+		else
+		{
+			By->NotifyOwner(FString::Printf(TEXT("%s : encore %d carton(s) à ouvrir."), *Def->Name, Kit->GetCartonsNeeded() - Kit->GetCartonsUnpacked()), ColInfo);
+		}
+	}
+}
+
+void ALivreurGameMode::OnAssemblyStep(AFurnitureActor* Furniture, ALivreurCharacter* By, bool bCorrect)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	ALivreurPlayerState* PS = By ? By->GetPlayerState<ALivreurPlayerState>() : nullptr;
+	if (!Furniture)
+	{
+		return;
+	}
+	if (bCorrect)
+	{
+		if (PS) { ++PS->StepsBuilt; }
+		if (Furniture->IsAssembled())
+		{
+			NotifyAll(FString::Printf(TEXT("%s monté par %s ! Portez-le sur son emplacement (contour au sol)."),
+				*Furniture->GetItemName(), By ? *By->GetDisplayName() : TEXT("l'équipe")), ColGood);
+		}
+		return;
+	}
+
+	if (PS) { ++PS->Mistakes; }
+	if (By)
+	{
+		By->NotifyOwner(FString::Printf(TEXT("Mauvais outil : le %s ne convient pas ! Relisez bien la notice."),
+			*LivreurData::GetToolName(By->GetTool())), ColBad);
+	}
+	if (GS && GS->Active.IsValid() && GS->Active.Has(LivreurDemand::Perfectionniste) && ComplaintCooldown <= 0.f)
+	{
+		ComplaintCooldown = 8.f;
+		ClientSays(TEXT("J'ai vu ça ! Ce n'était PAS le bon outil !"));
+	}
+}
+
+void ALivreurGameMode::OnFurnitureDropped(AFurnitureActor* Furniture, ALivreurCharacter* By)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!Furniture || !GS || !Furniture->IsAssembled())
+	{
+		return;
+	}
+	APlacementMarker* Best = nullptr;
+	float BestDist = 170.f;
+	for (APlacementMarker* M : GetMarkers(Furniture->ContractId))
+	{
+		if (M->IsFilled() || M->GetFurnitureId() != Furniture->GetFurnitureId()) { continue; }
+		const float Dist = FVector::Dist2D(M->GetActorLocation(), Furniture->GetActorLocation());
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			Best = M;
+		}
+	}
+	if (!Best)
+	{
+		return;
+	}
+
+	if (Best->IsStrict())
+	{
+		// Client maniaque : pas d'aimantation, la précision est notée.
+		const float Angle = FMath::Abs(FRotator::NormalizeAxis(Furniture->GetActorRotation().Yaw - Best->GetActorRotation().Yaw));
+		Furniture->PlacementError = BestDist + Angle * 1.2f;
+		Furniture->SetActorLocation(FVector(Furniture->GetActorLocation().X, Furniture->GetActorLocation().Y, Best->GetActorLocation().Z));
+		const FString Quality = Furniture->PlacementError < 12.f ? TEXT("précision parfaite") : (Furniture->PlacementError < 25.f ? TEXT("précision correcte") : TEXT("c'est un peu de travers..."));
+		if (By) { By->NotifyOwner(FString::Printf(TEXT("Meuble posé (%s). Reprenez-le pour ajuster si besoin."), *Quality), Furniture->PlacementError < 25.f ? ColGood : ColWarn); }
+	}
+	else
+	{
+		Furniture->SetActorLocationAndRotation(Best->GetActorLocation(), Best->GetActorRotation());
+		Furniture->PlacementError = 0.f;
+	}
+	Best->SetFilled(true);
+	Furniture->Marker = Best;
+	Furniture->SetItemState(EItemState::Place);
+
+	bool bAllFilled = true;
+	for (APlacementMarker* M : GetMarkers(Furniture->ContractId))
+	{
+		bAllFilled &= M->IsFilled();
+	}
+	if (bAllFilled)
+	{
+		const FClientDef* Client = LivreurData::GetClient(GS->Active.ClientIndex);
+		NotifyAll(FString::Printf(TEXT("Tout est installé ! Allez faire signer le bon de livraison à %s (devant chez lui)."), Client ? *Client->Name : TEXT("le client")), ColGood);
+	}
+}
+
+void ALivreurGameMode::OnTruckImpact(float Damage, int32 CartonsHit)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (CartonsHit > 0)
+	{
+		NotifyAll(FString::Printf(TEXT("BOUM ! %d carton(s) secoué(s) (+%d %% de dégâts)."), CartonsHit, FMath::RoundToInt(Damage)), ColBad);
+		if (GS && GS->Active.IsValid() && GS->Active.Has(LivreurDemand::Soigneux) && ComplaintCooldown <= 0.f)
+		{
+			ComplaintCooldown = 8.f;
+			ClientSays(TEXT("(au téléphone) J'espère que vous ne secouez pas mes cartons !!"));
+		}
+	}
+	else
+	{
+		NotifyAll(TEXT("BOUM ! Attention à la conduite..."), ColWarn);
+	}
+}
+
+void ALivreurGameMode::ResetTruck()
+{
+	if (Truck)
+	{
+		Truck->ResetTo(LivreurLayout::TruckParking());
+		NotifyAll(TEXT("Le camion a été remorqué jusqu'au dépôt."), ColInfo);
+	}
+}
+
+void ALivreurGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	ComplaintCooldown -= DeltaSeconds;
+
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS || !GS->Active.IsValid())
+	{
+		return;
+	}
+	const float Elapsed = GS->GetActiveElapsed();
+	const float Limit = GS->Active.TimeLimit;
+	const bool bStrict = GS->Active.Has(LivreurDemand::Ponctuel);
+	if (!bWarnedHalf && Elapsed > Limit * 0.75f)
+	{
+		bWarnedHalf = true;
+		NotifyAll(FString::Printf(TEXT("Plus que %s avant la fin du délai !"), *LivreurStatics::FormatTime(Limit - Elapsed)), ColWarn);
+		if (bStrict) { ClientSays(TEXT("(au téléphone) Vous arrivez bientôt ? Je vous rappelle que je suis pressé !")); }
+	}
+	if (!bWarnedLate && Elapsed > Limit)
+	{
+		bWarnedLate = true;
+		NotifyAll(TEXT("Délai dépassé ! Le client ne va pas être content..."), ColBad);
+		if (bStrict) { ClientSays(TEXT("(au téléphone) VOUS ÊTES EN RETARD !")); }
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Fin de livraison
+// ---------------------------------------------------------------------------
+
+void ALivreurGameMode::TalkToClient(AClientHouse* House, ALivreurCharacter* By)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!House || !GS)
+	{
+		return;
+	}
+	const FClientDef* Client = LivreurData::GetClient(House->GetClientIndex());
+	if (!Client)
+	{
+		return;
+	}
+	if (!GS->Active.IsValid() || GS->Active.HouseIndex != House->GetHouseIndex())
+	{
+		if (By) { By->NotifyOwner(FString::Printf(TEXT("%s : « Merci encore pour la dernière fois ! »"), *Client->Name), ColClient); }
+		return;
+	}
+
+	TArray<FString> Missing;
+	for (APlacementMarker* M : GetMarkers(GS->Active.Id))
+	{
+		if (!M->IsFilled())
+		{
+			const FFurnitureDef* Def = LivreurData::FindFurniture(M->GetFurnitureId());
+			Missing.Add(Def ? Def->Name : TEXT("?"));
+		}
+	}
+	if (Missing.Num() > 0)
+	{
+		if (By)
+		{
+			By->NotifyOwner(FString::Printf(TEXT("%s : « Il me manque encore : %s. »"), *Client->Name, *FString::Join(Missing, TEXT(", "))), ColClient);
+			By->NotifyOwner(FString::Printf(TEXT("Exigences de ce client : %s"), *LivreurData::DescribeDemands(Client->Demands)), ColInfo);
+		}
+		return;
+	}
+	CompleteContract(House);
+}
+
+void ALivreurGameMode::CompleteContract(AClientHouse* House)
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	if (!GS || !GS->Active.IsValid())
+	{
+		return;
+	}
+	const FLivreurContract C = GS->Active;
+	const FClientDef* Client = LivreurData::GetClient(C.ClientIndex);
+	const float Elapsed = GS->GetActiveElapsed();
+
+	// Collecte des mesures
+	TArray<AFurnitureActor*> Furniture;
+	for (TActorIterator<AFurnitureActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ContractId == C.Id) { Furniture.Add(*It); }
+	}
+	float DamageSum = 0.f, PlacementSum = 0.f;
+	int32 Mistakes = 0;
+	for (AFurnitureActor* F : Furniture)
+	{
+		DamageSum += F->GetAverageCartonDamage();
+		PlacementSum += F->PlacementError;
+		Mistakes += F->GetMistakes();
+	}
+	const float AvgDamage = Furniture.Num() > 0 ? DamageSum / Furniture.Num() : 0.f;
+	const float AvgPlacement = Furniture.Num() > 0 ? PlacementSum / Furniture.Num() : 0.f;
+	int32 Packaging = 0;
+	for (TActorIterator<APackagingActor> It(GetWorld()); It; ++It)
+	{
+		if (It->GetItemState() == EItemState::Libre && House->IsInside(It->GetActorLocation())) { ++Packaging; }
+	}
+
+	// Notation
+	float Stars = 5.f;
+	TArray<FString> Lines;
+	const bool bLate = Elapsed > C.TimeLimit;
+	if (C.Has(LivreurDemand::Ponctuel))
+	{
+		if (bLate) { Stars -= 2.f; Lines.Add(FString::Printf(TEXT("[Ponctuel] En retard de %s : -2"), *LivreurStatics::FormatTime(Elapsed - C.TimeLimit))); }
+		else { Lines.Add(TEXT("[Ponctuel] Délai respecté")); }
+	}
+	else if (bLate)
+	{
+		Stars -= 0.5f;
+		Lines.Add(TEXT("Un peu en retard : -0.5"));
+	}
+	else
+	{
+		Lines.Add(TEXT("Livré dans les temps"));
+	}
+
+	if (C.Has(LivreurDemand::Soigneux))
+	{
+		if (AvgDamage > 5.f) { Stars -= 2.f; Lines.Add(FString::Printf(TEXT("[Soigneux] Cartons abîmés (%d %%) : -2"), FMath::RoundToInt(AvgDamage))); }
+		else { Lines.Add(TEXT("[Soigneux] Cartons intacts")); }
+	}
+	else if (AvgDamage > 30.f) { Stars -= 1.f; Lines.Add(TEXT("Cartons très abîmés : -1")); }
+	else if (AvgDamage > 10.f) { Stars -= 0.5f; Lines.Add(TEXT("Cartons un peu abîmés : -0.5")); }
+
+	if (C.Has(LivreurDemand::Perfectionniste))
+	{
+		if (Mistakes > 0) { Stars -= 2.f; Lines.Add(FString::Printf(TEXT("[Perfectionniste] %d erreur(s) d'outil : -2"), Mistakes)); }
+		else { Lines.Add(TEXT("[Perfectionniste] Montage sans faute")); }
+	}
+	else if (Mistakes > 0)
+	{
+		const float Penalty = FMath::Min(1.5f, 0.25f * Mistakes);
+		Stars -= Penalty;
+		Lines.Add(FString::Printf(TEXT("%d erreur(s) d'outil : -%.2f"), Mistakes, Penalty));
+	}
+
+	if (C.Has(LivreurDemand::Maniaque))
+	{
+		if (AvgPlacement > 25.f) { Stars -= 2.f; Lines.Add(TEXT("[Maniaque] Meubles de travers : -2")); }
+		else if (AvgPlacement > 12.f) { Stars -= 1.f; Lines.Add(TEXT("[Maniaque] Placement approximatif : -1")); }
+		else { Lines.Add(TEXT("[Maniaque] Placement millimétré")); }
+	}
+
+	if (C.Has(LivreurDemand::Propre))
+	{
+		if (Packaging > 0) { Stars -= 1.5f; Lines.Add(FString::Printf(TEXT("[Propre] %d tas d'emballages oubliés : -1.5"), Packaging)); }
+		else { Lines.Add(TEXT("[Propre] Rien ne traîne")); }
+	}
+	else if (Packaging > 0)
+	{
+		const float Penalty = FMath::Min(1.f, 0.25f * Packaging);
+		Stars -= Penalty;
+		Lines.Add(FString::Printf(TEXT("%d tas d'emballages oubliés : -%.2f"), Packaging, Penalty));
+	}
+
+	Stars = FMath::Clamp(Stars, 0.f, 5.f);
+	const int32 Pay = FMath::RoundToInt(C.Reward * FMath::Max(0.2f, Stars / 5.f));
+	const int32 Tip = (Stars >= 4.5f && Elapsed < C.TimeLimit * 0.65f) ? FMath::RoundToInt(C.Reward * 0.15f) : 0;
+	if (Tip > 0) { Lines.Add(TEXT("Livraison éclair : pourboire !")); }
+
+	GS->Money += Pay + Tip;
+	GS->Reputation = FMath::Clamp(FMath::Lerp(GS->Reputation, Stars, 0.25f), 0.f, 5.f);
+	GS->CompletedContracts++;
+	GS->Day = 1 + GS->CompletedContracts / 3;
+
+	FLivreurSummary Summary;
+	Summary.Serial = GS->LastSummary.Serial + 1;
+	Summary.ClientName = Client ? Client->Name : TEXT("?");
+	Summary.Stars = Stars;
+	Summary.Pay = Pay;
+	Summary.Tip = Tip;
+	Summary.Elapsed = Elapsed;
+	Summary.Lines = Lines;
+	Summary.Quote = Client ? (Stars >= 3.5f ? Client->HappyQuote : Client->AngryQuote) : FString();
+	GS->LastSummary = Summary;
+
+	for (APlayerState* PS : GS->PlayerArray)
+	{
+		if (ALivreurPlayerState* LPS = Cast<ALivreurPlayerState>(PS)) { ++LPS->Deliveries; }
+	}
+
+	for (AFurnitureActor* F : Furniture)
+	{
+		F->SetDelivered();
+	}
+	for (APlacementMarker* M : GetMarkers(C.Id))
+	{
+		M->Destroy();
+	}
+	GS->Active = FLivreurContract();
+	RefillContracts();
+	GS->ForceNetUpdate();
+
+	NotifyAll(FString::Printf(TEXT("Livraison terminée : %.1f/5 — %s gagnés. Retour au dépôt pour la prochaine commande !"),
+		Stars, *LivreurStatics::FormatMoney(Pay + Tip)), ColGood);
+	SaveCareer();
+}
+
+// ---------------------------------------------------------------------------
+// Sauvegarde de la carrière (hôte)
+// ---------------------------------------------------------------------------
+
+void ALivreurGameMode::LoadCareer()
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	ULivreurGameInstance* GI = GetGameInstance<ULivreurGameInstance>();
+	if (GS && GI)
+	{
+		GI->LoadCareer(GS->Money, GS->Reputation, GS->CompletedContracts);
+		GS->Day = 1 + GS->CompletedContracts / 3;
+	}
+}
+
+void ALivreurGameMode::SaveCareer()
+{
+	ALivreurGameState* GS = GetLivreurGameState();
+	ULivreurGameInstance* GI = GetGameInstance<ULivreurGameInstance>();
+	if (GS && GI)
+	{
+		GI->SaveCareer(GS->Money, GS->Reputation, GS->CompletedContracts);
+	}
+}

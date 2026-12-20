@@ -1,0 +1,132 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "LivreurTypes.generated.h"
+
+/** Outils disponibles dans la ceinture du monteur (touches 1 à 5). */
+UENUM(BlueprintType)
+enum class ELivreurTool : uint8
+{
+	Mains     UMETA(DisplayName = "Mains"),
+	Cutter    UMETA(DisplayName = "Cutter"),
+	Tournevis UMETA(DisplayName = "Tournevis"),
+	CleAllen  UMETA(DisplayName = "Cle Allen"),
+	Marteau   UMETA(DisplayName = "Marteau"),
+	Count     UMETA(Hidden)
+};
+
+UENUM(BlueprintType)
+enum class ECartonSize : uint8
+{
+	Petit,
+	Moyen,
+	Grand
+};
+
+UENUM(BlueprintType)
+enum class EClientKind : uint8
+{
+	Particulier,
+	Entreprise
+};
+
+/** Etat d'un objet transportable (carton, meuble, emballages). */
+UENUM(BlueprintType)
+enum class EItemState : uint8
+{
+	Libre,       // posé au sol
+	Porte,       // dans les bras d'un joueur
+	DansCamion,  // rangé dans la remorque
+	Place        // meuble installé chez le client
+};
+
+UENUM(BlueprintType)
+enum class EShape : uint8
+{
+	Cube,
+	Cylindre,
+	Sphere,
+	Cone
+};
+
+/** Exigences possibles d'un client (masque de bits). */
+namespace LivreurDemand
+{
+	enum Type : int32
+	{
+		Ponctuel        = 1 << 0, // délai strict
+		Soigneux        = 1 << 1, // cartons intacts
+		Perfectionniste = 1 << 2, // aucune erreur de montage
+		Maniaque        = 1 << 3, // placement précis (pas d'aimantation)
+		Propre          = 1 << 4  // aucun emballage laissé sur place
+	};
+}
+
+/** Apparence personnalisable d'un personnage (joueur ou client). */
+USTRUCT(BlueprintType)
+struct FLivreurAppearance
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FString Name = TEXT("Livreur");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor SkinColor = FLinearColor(0.74f, 0.44f, 0.30f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor ShirtColor = FLinearColor(0.85f, 0.25f, 0.02f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor PantsColor = FLinearColor(0.03f, 0.05f, 0.12f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor HatColor = FLinearColor(0.9f, 0.6f, 0.02f);
+
+	/** 0 aucun, 1 casquette, 2 casque de chantier, 3 bonnet, 4 haut-de-forme, 5 bob */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	uint8 HatType = 1;
+
+	/** 0 aucun, 1 lunettes, 2 moustache, 3 barbe, 4 nez de clown */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	uint8 FaceAccessory = 0;
+
+	/** 0 mince, 1 normal, 2 costaud */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	uint8 BodyType = 1;
+};
+
+/** Une commande de livraison/montage. */
+USTRUCT(BlueprintType)
+struct FLivreurContract
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 Id = 0;
+	UPROPERTY() int32 ClientIndex = 0;
+	UPROPERTY() int32 HouseIndex = 0;
+	UPROPERTY() TArray<FName> Items;
+	UPROPERTY() int32 Demands = 0;
+	UPROPERTY() float TimeLimit = 300.f;
+	UPROPERTY() float StartServerTime = 0.f;
+	UPROPERTY() int32 Reward = 0;
+
+	bool IsValid() const { return Id > 0; }
+	bool Has(int32 Demand) const { return (Demands & Demand) != 0; }
+};
+
+/** Bilan affiché à tous les joueurs quand un client signe le bon de livraison. */
+USTRUCT(BlueprintType)
+struct FLivreurSummary
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 Serial = 0;
+	UPROPERTY() FString ClientName;
+	UPROPERTY() float Stars = 0.f;
+	UPROPERTY() int32 Pay = 0;
+	UPROPERTY() int32 Tip = 0;
+	UPROPERTY() float Elapsed = 0.f;
+	UPROPERTY() TArray<FString> Lines;
+	UPROPERTY() FString Quote;
+};

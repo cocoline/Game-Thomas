@@ -1,0 +1,76 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "LivreurTypes.h"
+#include "LivreurGameMode.generated.h"
+
+class ALivreurGameState;
+class ALivreurCharacter;
+class AClientHouse;
+class ACartonActor;
+class AFurnitureActor;
+class ADeliveryTruck;
+class APlacementMarker;
+
+/**
+ * Règles du jeu (serveur uniquement) : génération du monde, commandes,
+ * déballage, montage, installation et évaluation par le client.
+ */
+UCLASS()
+class LIVREURMONTEUR_API ALivreurGameMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	ALivreurGameMode();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
+
+	// ---- Commandes ----
+	bool AcceptContract(int32 Index, ALivreurCharacter* By);
+	void AbandonContract(const FString& ByName);
+	void TalkToClient(AClientHouse* House, ALivreurCharacter* By);
+
+	// ---- Evénements de gameplay ----
+	void UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By);
+	void OnAssemblyStep(AFurnitureActor* Furniture, ALivreurCharacter* By, bool bCorrect);
+	void OnFurnitureDropped(AFurnitureActor* Furniture, ALivreurCharacter* By);
+	void OnTruckImpact(float Damage, int32 CartonsHit);
+	void AddMoney(int32 Amount, const FString& Reason);
+	void ResetTruck();
+
+	void NotifyAll(const FString& Message, const FLinearColor& Color = FLinearColor::White);
+	void ClientSays(const FString& Line);
+
+	AClientHouse* GetActiveHouse() const;
+	ADeliveryTruck* GetTruck() const { return Truck; }
+
+protected:
+	void SpawnWorld();
+	void RefillContracts();
+	FLivreurContract GenerateContract();
+	void CompleteContract(AClientHouse* House);
+	void ClearContractActors(int32 ContractId, bool bKeepDelivered);
+	void ClearHouse(AClientHouse* House);
+	void LoadCareer();
+	void SaveCareer();
+	TArray<APlacementMarker*> GetMarkers(int32 ContractId) const;
+	AFurnitureActor* FindFurniture(int32 ContractId, int32 ItemIndex) const;
+
+	ALivreurGameState* GetLivreurGameState() const;
+
+	UPROPERTY() TArray<TObjectPtr<AClientHouse>> Houses;
+	UPROPERTY() TObjectPtr<ADeliveryTruck> Truck;
+
+	int32 ContractCounter = 0;
+	int32 SpawnCounter = 0;
+	int32 SummarySerial = 0;
+	bool bWarnedHalf = false;
+	bool bWarnedLate = false;
+	float ComplaintCooldown = 0.f;
+};

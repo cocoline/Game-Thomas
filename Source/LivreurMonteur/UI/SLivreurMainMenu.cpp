@@ -1,0 +1,628 @@
+﻿#include "UI/SLivreurMainMenu.h"
+#include "UI/LivreurUIStyle.h"
+#include "LivreurMenuPlayerController.h"
+#include "LivreurGameInstance.h"
+#include "LivreurMannequin.h"
+#include "LivreurData.h"
+#include "LivreurStatics.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SWidgetSwitcher.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWrapBox.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Text/STextBlock.h"
+#include "SocketSubsystem.h"
+#include "IPAddress.h"
+
+namespace
+{
+	FString GetLocalIp()
+	{
+		if (ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
+		{
+			bool bCanBind = false;
+			TSharedRef<FInternetAddr> Addr = Sockets->GetLocalHostAddr(*GLog, bCanBind);
+			if (Addr->IsValid())
+			{
+				return Addr->ToString(false);
+			}
+		}
+		return TEXT("inconnue");
+	}
+}
+
+void SLivreurMainMenu::Construct(const FArguments& InArgs)
+{
+	OwnerPC = InArgs._OwnerPC;
+	if (ULivreurGameInstance* GI = GetGI())
+	{
+		Edit = GI->GetAppearance();
+	}
+
+	ChildSlot
+	[
+		SNew(SOverlay)
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Left)
+		.VAlign(VAlign_Fill)
+		.Padding(FMargin(50.f, 36.f))
+		[
+			SNew(SBox)
+			.WidthOverride(600.f)
+			[
+				SNew(SBorder)
+				.BorderImage(LivreurUI::WhiteBrush())
+				.BorderBackgroundColor(LivreurUI::PanelColor())
+				.Padding(FMargin(30.f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("MEUBL'EXPRESS")))
+						.Font(LivreurUI::Font(42, true))
+						.ColorAndOpacity(LivreurUI::Accent())
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("Livreurs & Monteurs — on livre, on visse, on sourit.")))
+						.Font(LivreurUI::Font(15))
+						.ColorAndOpacity(LivreurUI::TextSoft())
+					]
+					+ SVerticalBox::Slot().FillHeight(1.f)
+					[
+						SAssignNew(Switcher, SWidgetSwitcher)
+						+ SWidgetSwitcher::Slot()[ MakeMainPage() ]
+						+ SWidgetSwitcher::Slot()[ MakeHostPage() ]
+						+ SWidgetSwitcher::Slot()[ MakeJoinPage() ]
+						+ SWidgetSwitcher::Slot()[ MakeCustomizePage() ]
+						+ SWidgetSwitcher::Slot()[ MakeHelpPage() ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 0.f))
+					[
+						SNew(STextBlock)
+						.AutoWrapText(true)
+						.Font(LivreurUI::Font(13))
+						.Text_Lambda([this]() { return GetStatusText(); })
+						.ColorAndOpacity_Lambda([this]() { return GetStatusColor(); })
+					]
+				]
+			]
+		]
+	];
+}
+
+ULivreurGameInstance* SLivreurMainMenu::GetGI() const
+{
+	ALivreurMenuPlayerController* PC = OwnerPC.Get();
+	return PC ? PC->GetGameInstance<ULivreurGameInstance>() : nullptr;
+}
+
+void SLivreurMainMenu::ShowPage(EPage Page)
+{
+	if (Switcher.IsValid())
+	{
+		Switcher->SetActiveWidgetIndex((int32)Page);
+	}
+}
+
+void SLivreurMainMenu::ApplyPreview()
+{
+	if (ALivreurMenuPlayerController* PC = OwnerPC.Get())
+	{
+		if (AMannequinActor* Preview = PC->GetPreview())
+		{
+			Preview->SetAppearance(Edit);
+		}
+	}
+}
+
+FText SLivreurMainMenu::GetStatusText() const
+{
+	const ULivreurGameInstance* GI = GetGI();
+	if (!GI)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(GI->LastError.IsEmpty() ? GI->StatusMessage : GI->LastError);
+}
+
+FSlateColor SLivreurMainMenu::GetStatusColor() const
+{
+	const ULivreurGameInstance* GI = GetGI();
+	return (GI && !GI->LastError.IsEmpty()) ? FSlateColor(FLinearColor(1.f, 0.35f, 0.3f)) : FSlateColor(LivreurUI::TextSoft());
+}
+
+void SLivreurMainMenu::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	if (const ULivreurGameInstance* GI = GetGI())
+	{
+		if (GI->GetSearchSerial() != LastSerial)
+		{
+			LastSerial = GI->GetSearchSerial();
+			RebuildServerList();
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Briques
+// ---------------------------------------------------------------------------
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeButton(const FString& Label, TFunction<void()> OnClick, bool bPrimary)
+{
+	return SNew(SBox)
+		.HeightOverride(50.f)
+		.Padding(FMargin(0.f, 4.f))
+		[
+			SNew(SButton)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			.ButtonColorAndOpacity(bPrimary ? LivreurUI::Accent() : FLinearColor(0.25f, 0.28f, 0.35f))
+			.OnClicked_Lambda([OnClick]()
+			{
+				OnClick();
+				return FReply::Handled();
+			})
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Label))
+				.Font(LivreurUI::Font(16, true))
+				.ColorAndOpacity(FLinearColor::White)
+			]
+		];
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeLabel(const FString& Label, int32 Size, bool bBold)
+{
+	return SNew(STextBlock)
+		.Text(FText::FromString(Label))
+		.Font(LivreurUI::Font(Size, bBold))
+		.AutoWrapText(true)
+		.ColorAndOpacity(LivreurUI::TextSoft());
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeColorRow(const FString& Label, const TArray<FLinearColor>& Palette, TFunction<void(const FLinearColor&)> Setter)
+{
+	TSharedRef<SWrapBox> Wrap = SNew(SWrapBox).UseAllottedSize(true);
+	for (const FLinearColor& Color : Palette)
+	{
+		Wrap->AddSlot()
+		.Padding(2.f)
+		[
+			SNew(SBox)
+			.WidthOverride(30.f)
+			.HeightOverride(30.f)
+			[
+				SNew(SButton)
+				.ButtonColorAndOpacity(Color)
+				.OnClicked_Lambda([this, Color, Setter]()
+				{
+					Setter(Color);
+					ApplyPreview();
+					return FReply::Handled();
+				})
+			]
+		];
+	}
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(130.f)
+			[
+				MakeLabel(Label, 14)
+			]
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.f)
+		[
+			Wrap
+		];
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeCycler(const FString& Label, TFunction<FString()> GetValue, TFunction<void(int32)> OnStep)
+{
+	auto Arrow = [this, OnStep](int32 Dir, const TCHAR* Glyph) -> TSharedRef<SWidget>
+	{
+		return SNew(SBox)
+			.WidthOverride(42.f)
+			.HeightOverride(34.f)
+			[
+				SNew(SButton)
+				.HAlign(HAlign_Center)
+				.VAlign(VAlign_Center)
+				.OnClicked_Lambda([this, OnStep, Dir]()
+				{
+					OnStep(Dir);
+					ApplyPreview();
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Text(FText::FromString(Glyph)).Font(LivreurUI::Font(15, true))
+				]
+			];
+	};
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(130.f)
+			[
+				MakeLabel(Label, 14)
+			]
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			Arrow(-1, TEXT("<"))
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(STextBlock)
+			.Font(LivreurUI::Font(15, true))
+			.ColorAndOpacity(FLinearColor::White)
+			.Text_Lambda([GetValue]() { return FText::FromString(GetValue()); })
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			Arrow(1, TEXT(">"))
+		];
+}
+
+// ---------------------------------------------------------------------------
+// Pages
+// ---------------------------------------------------------------------------
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeMainPage()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Jouer en solo"), [this]()
+			{
+				if (ULivreurGameInstance* GI = GetGI()) { GI->StartSolo(); }
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Héberger une partie (multijoueur)"), [this]() { ShowPage(Page_Host); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Rejoindre une partie"), [this]()
+			{
+				ShowPage(Page_Join);
+				if (ULivreurGameInstance* GI = GetGI()) { GI->FindLanGames(); }
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Personnaliser mon livreur"), [this]()
+			{
+				if (ULivreurGameInstance* GI = GetGI())
+				{
+					Edit = GI->GetAppearance();
+					if (NameBox.IsValid()) { NameBox->SetText(FText::FromString(Edit.Name)); }
+				}
+				ApplyPreview();
+				ShowPage(Page_Customize);
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Comment jouer"), [this]() { ShowPage(Page_Help); }, false)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Quitter"), [this]()
+			{
+				if (ULivreurGameInstance* GI = GetGI()) { GI->QuitGame(); }
+			}, false)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 16.f, 0.f, 0.f))
+		[
+			SNew(STextBlock)
+			.Font(LivreurUI::Font(14))
+			.ColorAndOpacity(LivreurUI::TextSoft())
+			.AutoWrapText(true)
+			.Text_Lambda([this]()
+			{
+				int32 Money = 0, Completed = 0;
+				float Rep = 3.f;
+				FString Name;
+				if (const ULivreurGameInstance* GI = GetGI())
+				{
+					GI->LoadCareer(Money, Rep, Completed);
+					Name = GI->GetAppearance().Name;
+				}
+				return FText::FromString(FString::Printf(TEXT("Livreur : %s\nCarrière (en solo / en tant qu'hôte) : %s — réputation %.1f/5 — %d livraison(s)"),
+					*Name, *LivreurStatics::FormatMoney(Money), Rep, Completed));
+			})
+		];
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeHostPage()
+{
+	const ULivreurGameInstance* GI = GetGI();
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))
+		[
+			MakeLabel(TEXT("HÉBERGER UNE PARTIE"), 20, true)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeLabel(TEXT("Nom de la partie"))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 10.f))
+		[
+			SAssignNew(ServerNameBox, SEditableTextBox)
+			.Text(FText::FromString(GI ? GI->GetLastServerName() : FString(TEXT("Partie Meubl'Express"))))
+			.Font(LivreurUI::Font(15))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 10.f))
+		[
+			MakeCycler(TEXT("Joueurs max"),
+				[this]() { return FString::FromInt(HostMaxPlayers); },
+				[this](int32 Dir) { HostMaxPlayers = FMath::Clamp(HostMaxPlayers + Dir, 2, 4); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 10.f))
+		[
+			MakeLabel(FString::Printf(TEXT("Vous serez l'hôte (serveur sur votre machine). Vos amis vous trouvent dans « Rejoindre > Rechercher en LAN », "
+				"ou entrent votre adresse IP : %s (port UDP 7777). Pour jouer par Internet, ouvrez le port 7777 UDP sur votre box "
+				"ou activez Steam (voir README)."), *GetLocalIp()), 13)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Lancer la partie"), [this]()
+			{
+				if (ULivreurGameInstance* GI2 = GetGI())
+				{
+					GI2->HostGame(ServerNameBox.IsValid() ? ServerNameBox->GetText().ToString() : FString(), HostMaxPlayers);
+				}
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Retour"), [this]() { ShowPage(Page_Main); }, false)
+		];
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeJoinPage()
+{
+	const ULivreurGameInstance* GI = GetGI();
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))
+		[
+			MakeLabel(TEXT("REJOINDRE UNE PARTIE"), 20, true)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeLabel(TEXT("Adresse IP de l'hôte"))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 4.f))
+		[
+			SAssignNew(IpBox, SEditableTextBox)
+			.Text(FText::FromString(GI ? GI->GetLastJoinAddress() : FString(TEXT("127.0.0.1"))))
+			.Font(LivreurUI::Font(15))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Rejoindre par IP"), [this]()
+			{
+				if (ULivreurGameInstance* GI2 = GetGI())
+				{
+					GI2->JoinByAddress(IpBox.IsValid() ? IpBox->GetText().ToString() : FString());
+				}
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Rechercher en réseau local (LAN)"), [this]()
+			{
+				if (ULivreurGameInstance* GI2 = GetGI()) { GI2->FindLanGames(); }
+			}, false)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 8.f, 0.f, 4.f))
+		[
+			MakeLabel(TEXT("Parties trouvées :"), 14, true)
+		]
+		+ SVerticalBox::Slot().FillHeight(1.f)
+		[
+			SNew(SScrollBox)
+			+ SScrollBox::Slot()
+			[
+				SAssignNew(ServerList, SVerticalBox)
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Retour"), [this]() { ShowPage(Page_Main); }, false)
+		];
+}
+
+void SLivreurMainMenu::RebuildServerList()
+{
+	if (!ServerList.IsValid())
+	{
+		return;
+	}
+	ServerList->ClearChildren();
+	const ULivreurGameInstance* GI = GetGI();
+	if (!GI)
+	{
+		return;
+	}
+	for (const FLivreurServerEntry& E : GI->GetSearchResults())
+	{
+		const int32 Index = E.SearchIndex;
+		ServerList->AddSlot()
+		.AutoHeight()
+		.Padding(FMargin(0.f, 2.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				MakeLabel(FString::Printf(TEXT("%s  (%s)  %d/%d joueurs  %d ms"), *E.ServerName, *E.HostName, E.Players, E.MaxPlayers, E.Ping), 13)
+			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SBox).WidthOverride(130.f)
+				[
+					MakeButton(TEXT("Rejoindre"), [this, Index]()
+					{
+						if (ULivreurGameInstance* GI2 = GetGI()) { GI2->JoinSearchResult(Index); }
+					})
+				]
+			]
+		];
+	}
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeCustomizePage()
+{
+	using namespace LivreurData;
+	return SNew(SScrollBox)
+		+ SScrollBox::Slot()
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))
+			[
+				MakeLabel(TEXT("PERSONNALISER MON LIVREUR"), 20, true)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).WidthOverride(130.f)[ MakeLabel(TEXT("Nom")) ]
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[
+					SAssignNew(NameBox, SEditableTextBox)
+					.Text(FText::FromString(Edit.Name))
+					.Font(LivreurUI::Font(15))
+					.OnTextChanged_Lambda([this](const FText& NewText) { Edit.Name = NewText.ToString().Left(20); })
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+			[
+				MakeColorRow(TEXT("Peau"), SkinPalette(), [this](const FLinearColor& C) { Edit.SkinColor = C; })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+			[
+				MakeColorRow(TEXT("Tenue"), ClothPalette(), [this](const FLinearColor& C) { Edit.ShirtColor = C; })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+			[
+				MakeColorRow(TEXT("Pantalon"), ClothPalette(), [this](const FLinearColor& C) { Edit.PantsColor = C; })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+			[
+				MakeColorRow(TEXT("Couvre-chef"), ClothPalette(), [this](const FLinearColor& C) { Edit.HatColor = C; })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f))
+			[
+				MakeCycler(TEXT("Couvre-chef"),
+					[this]() { return HatName(Edit.HatType); },
+					[this](int32 Dir) { const int32 N = NumHatTypes(); Edit.HatType = (uint8)((Edit.HatType + Dir + N) % N); })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f))
+			[
+				MakeCycler(TEXT("Accessoire"),
+					[this]() { return AccessoryName(Edit.FaceAccessory); },
+					[this](int32 Dir) { const int32 N = NumAccessories(); Edit.FaceAccessory = (uint8)((Edit.FaceAccessory + Dir + N) % N); })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f))
+			[
+				MakeCycler(TEXT("Silhouette"),
+					[this]() { return BodyName(Edit.BodyType); },
+					[this](int32 Dir) { const int32 N = NumBodyTypes(); Edit.BodyType = (uint8)((Edit.BodyType + Dir + N) % N); })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 0.f))
+			[
+				MakeButton(TEXT("Tenue aléatoire"), [this]()
+				{
+					FRandomStream Stream(FPlatformTime::Cycles());
+					const FString KeepName = Edit.Name;
+					Edit = MakeRandomAppearance(Stream);
+					Edit.Name = KeepName;
+					ApplyPreview();
+				}, false)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				MakeButton(TEXT("Enregistrer"), [this]()
+				{
+					if (ULivreurGameInstance* GI = GetGI())
+					{
+						if (Edit.Name.TrimStartAndEnd().IsEmpty()) { Edit.Name = TEXT("Livreur"); }
+						GI->SetAppearance(Edit);
+						GI->SaveProfile();
+						GI->StatusMessage = TEXT("Apparence enregistrée !");
+					}
+					ShowPage(Page_Main);
+				})
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				MakeButton(TEXT("Annuler"), [this]()
+				{
+					if (ULivreurGameInstance* GI = GetGI()) { Edit = GI->GetAppearance(); }
+					ApplyPreview();
+					ShowPage(Page_Main);
+				}, false)
+			]
+		];
+}
+
+TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
+{
+	const FString Help = TEXT(
+		"LE MÉTIER\n"
+		"1. Au dépôt, choisissez une commande sur le tableau (E).\n"
+		"2. Portez les cartons de la zone de préparation (E) et chargez-les à l'arrière du camion (E en visant le camion).\n"
+		"3. Montez côté conducteur (porte gauche) et suivez la boussole en haut de l'écran jusqu'au client.\n"
+		"4. Déchargez les cartons, posez-les dans la maison ou devant, et ouvrez-les : cutter (touche 2) + clic gauche maintenu.\n"
+		"5. Montez chaque meuble étape par étape. Lisez la consigne et choisissez le BON outil :\n"
+		"     vis cruciformes / charnières -> Tournevis      six pans / hexagonal -> Clé Allen\n"
+		"     chevilles / clous / tapoter -> Marteau           emboîter / poser / clipser -> Mains\n"
+		"6. Portez le meuble monté sur son contour au sol (R pour pivoter), puis faites signer le bon de livraison au client.\n\n"
+		"LES CLIENTS EXIGEANTS\n"
+		"Ponctuel : respectez le délai.   Soigneux : pas de choc en camion.\n"
+		"Perfectionniste : aucune erreur d'outil.   Maniaque : pas d'aimantation, placez précisément le meuble.\n"
+		"Propre : rapportez les emballages au camion ou à la benne de recyclage du dépôt.\n\n"
+		"COMMANDES\n"
+		"ZQSD/WASD déplacement, Maj courir, Espace sauter (frein à main en camion), E interagir,\n"
+		"clic gauche utiliser l'outil, R ou clic droit pivoter, 1-5 / molette outils, F1 aide, Échap/P menu.");
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))
+		[
+			MakeLabel(TEXT("COMMENT JOUER"), 20, true)
+		]
+		+ SVerticalBox::Slot().FillHeight(1.f)
+		[
+			SNew(SScrollBox)
+			+ SScrollBox::Slot()
+			[
+				MakeLabel(Help, 13)
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Recommencer ma carrière à zéro"), [this]()
+			{
+				if (ULivreurGameInstance* GI = GetGI())
+				{
+					GI->ResetCareer();
+					GI->StatusMessage = TEXT("Carrière remise à zéro.");
+				}
+			}, false)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeButton(TEXT("Retour"), [this]() { ShowPage(Page_Main); }, false)
+		];
+}

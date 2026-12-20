@@ -1,0 +1,45 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "LivreurTypes.h"
+
+class AActor;
+class USceneComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UMaterialInterface;
+class UPrimitiveComponent;
+class UTextRenderComponent;
+
+/**
+ * Fonctions utilitaires pour construire des objets à partir des formes de base du moteur
+ * (/Engine/BasicShapes). Tout le jeu fonctionne ainsi sans aucun asset binaire ;
+ * les meshes peuvent ensuite être remplacés par des assets Fab (voir README).
+ */
+namespace LivreurStatics
+{
+	UStaticMesh* GetShapeMesh(EShape Shape);
+	UMaterialInterface* GetBaseMaterial();
+
+	/** Applique une couleur via un Material Instance Dynamic (paramètre "Color" de BasicShapeMaterial). */
+	void SetColor(UPrimitiveComponent* Comp, const FLinearColor& Color);
+
+	/** Règle mesh, position (centre) et échelle (taille en cm) d'un composant. Utilisable dans un constructeur. */
+	void ConfigureShape(UStaticMeshComponent* Comp, EShape Shape, const FVector& Center, const FVector& SizeCm, const FRotator& Rotation = FRotator::ZeroRotator);
+
+	/** Crée et enregistre un composant forme à l'exécution (BeginPlay). */
+	UStaticMeshComponent* AddShape(AActor* Owner, USceneComponent* Parent, EShape Shape, const FVector& Center, const FVector& SizeCm,
+		const FLinearColor& Color, bool bCollision = true, const FRotator& Rotation = FRotator::ZeroRotator);
+
+	/** Crée et enregistre un texte 3D à l'exécution. Le texte est lisible depuis le côté +X du composant. */
+	UTextRenderComponent* AddText(AActor* Owner, USceneComponent* Parent, const FString& Text, const FVector& Location,
+		const FRotator& Rotation, float WorldSize, const FColor& Color);
+
+	/** Réglages communs d'un texte 3D (constructeur ou exécution). */
+	void SetupText(UTextRenderComponent* Text, float WorldSize, const FColor& Color);
+
+	void DisableCollision(UPrimitiveComponent* Comp);
+
+	FString FormatTime(float Seconds);
+	FString FormatMoney(int32 Amount);
+}

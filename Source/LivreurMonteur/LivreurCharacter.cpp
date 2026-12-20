@@ -1,0 +1,842 @@
+﻿#include "LivreurCharacter.h"
+#include "LivreurPlayerController.h"
+#include "LivreurPlayerState.h"
+#include "LivreurInteractable.h"
+#include "LivreurStatics.h"
+#include "LivreurData.h"
+#include "CarryableActor.h"
+#include "DeliveryTruck.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "EnhancedInputComponent.h"
+#include "InputActionValue.h"
+#include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Engine/World.h"
+
+ALivreurCharacter::ALivreurCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 92.f);
+	BaseEyeHeight = 72.f;
+	bUseControllerRotationYaw = true;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->MaxWalkSpeed = WalkSpeed;
+	Move->JumpZVelocity = 430.f;
+	Move->AirControl = 0.35f;
+	Move->bOrientRotationToMovement = false;
+	Move->MaxStepHeight = 50.f;
+
+	// Le corps visible par les autres est rattaché au "Mesh" (vide) pour profiter du lissage réseau.
+	GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -92.f));
+	GetMesh()->SetRelativeRotation(FRotator::ZeroRotator);
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(GetCapsuleComponent());
+	Camera->SetRelativeLocation(FVector(8.f, 0.f, 72.f));
+	Camera->bUsePawnControlRotation = true;
+	Camera->FieldOfView = 95.f;
+
+	HoldPoint = CreateDefaultSubobject<USceneComponent>(TEXT("HoldPoint"));
+	HoldPoint->SetupAttachment(GetCapsuleComponent());
+	HoldPoint->SetRelativeLocation(FVector(38.f, 0.f, 12.f));
+
+	FPRig = CreateDefaultSubobject<USceneComponent>(TEXT("FPRig"));
+	FPRig->SetupAttachment(Camera);
+
+	auto MakeFP = [this](const TCHAR* Name, EShape Shape, const FVector& Loc, const FVector& Size, const FRotator& Rot)
+	{
+		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		C->SetupAttachment(FPRig);
+		LivreurStatics::ConfigureShape(C, Shape, Loc, Size, Rot);
+		C->SetOnlyOwnerSee(true);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		return C;
+	};
+	FPArmR = MakeFP(TEXT("FPArmR"), EShape::Cube, FVector(34.f, 21.f, -26.f), FVector(46.f, 10.f, 10.f), FRotator(10.f, -8.f, 0.f));
+	FPArmL = MakeFP(TEXT("FPArmL"), EShape::Cube, FVector(34.f, -21.f, -26.f), FVector(46.f, 10.f, 10.f), FRotator(10.f, 8.f, 0.f));
+	FPHandR = MakeFP(TEXT("FPHandR"), EShape::Sphere, FVector(57.f, 18.f, -21.f), FVector(11.f, 11.f, 11.f), FRotator::ZeroRotator);
+	FPHandL = MakeFP(TEXT("FPHandL"), EShape::Sphere, FVector(57.f, -18.f, -21.f), FVector(11.f, 11.f, 11.f), FRotator::ZeroRotator);
+	FPToolA = MakeFP(TEXT("FPToolA"), EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(14.f, 3.f, 3.f), FRotator::ZeroRotator);
+	FPToolB = MakeFP(TEXT("FPToolB"), EShape::Cube, FVector(73.f, 17.f, -17.5f), FVector(5.f, 1.f, 1.5f), FRotator::ZeroRotator);
+
+	LivreurMannequin::Create(this, GetMesh(), Body, TEXT("Corps"));
+	LivreurMannequin::SetOwnerNoSee(Body, true);
+
+	TPTool = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TPTool"));
+	TPTool->SetupAttachment(Body.HandR);
+	LivreurStatics::ConfigureShape(TPTool, EShape::Cube, FVector(8.f, 0.f, -4.f), FVector(16.f, 3.f, 3.f));
+	TPTool->SetOwnerNoSee(true);
+	TPTool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	NameTag = CreateDefaultSubobject<UTextRenderComponent>(TEXT("NameTag"));
+	NameTag->SetupAttachment(GetMesh());
+	NameTag->SetRelativeLocation(FVector(0.f, 0.f, 210.f));
+	LivreurStatics::SetupText(NameTag, 16.f, FColor::White);
+	NameTag->SetOwnerNoSee(true);
+}
+
+void ALivreurCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ALivreurCharacter, Carried);
+	DOREPLIFETIME(ALivreurCharacter, Seat);
+	DOREPLIFETIME_CONDITION(ALivreurCharacter, CurrentTool, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(ALivreurCharacter, bSprinting, COND_SkipOwner);
+}
+
+void ALivreurCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	RefreshAppearance();
+	UpdateToolMeshes();
+}
+
+void ALivreurCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (HasAuthority())
+	{
+		if (Seat.Truck)
+		{
+			Server_LeaveTruck();
+		}
+		if (Carried)
+		{
+			Server_DropCarried();
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ALivreurCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	RefreshAppearance();
+}
+
+void ALivreurCharacter::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+	RefreshAppearance();
+}
+
+void ALivreurCharacter::RefreshAppearance()
+{
+	const ALivreurPlayerState* PS = GetPlayerState<ALivreurPlayerState>();
+	if (!PS)
+	{
+		return;
+	}
+	const FLivreurAppearance& A = PS->GetAppearance();
+	LivreurMannequin::Apply(Body, A);
+	LivreurStatics::SetColor(FPArmL, A.ShirtColor);
+	LivreurStatics::SetColor(FPArmR, A.ShirtColor);
+	LivreurStatics::SetColor(FPHandL, A.SkinColor);
+	LivreurStatics::SetColor(FPHandR, A.SkinColor);
+	NameTag->SetText(FText::FromString(A.Name));
+}
+
+FString ALivreurCharacter::GetDisplayName() const
+{
+	const ALivreurPlayerState* PS = GetPlayerState<ALivreurPlayerState>();
+	return PS ? PS->GetAppearance().Name : FString(TEXT("Livreur"));
+}
+
+bool ALivreurCharacter::IsDriving() const
+{
+	return Seat.Truck != nullptr && Seat.Seat == 0;
+}
+
+// ---------------------------------------------------------------------------
+// Tick
+// ---------------------------------------------------------------------------
+
+void ALivreurCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// Vitesse : sprint et poids de l'objet porté (calcul identique sur client et serveur)
+	float Speed = bSprinting ? SprintSpeed : WalkSpeed;
+	if (Carried)
+	{
+		const float Factor = Carried->GetSpeedFactor();
+		Speed = (Factor < 0.9f ? WalkSpeed : Speed) * Factor;
+	}
+	GetCharacterMovement()->MaxWalkSpeed = Speed;
+
+	// Animation procédurale du corps
+	const float Vel = GetVelocity().Size2D();
+	WalkPhase += DeltaSeconds * Vel / 28.f;
+	LivreurMannequin::Animate(Body, WalkPhase, FMath::Clamp(Vel / 420.f, 0.f, 1.f), Carried != nullptr, Seat.Truck != nullptr);
+
+	if (IsLocallyControlled())
+	{
+		UpdateFocus();
+		UpdateUseHold(DeltaSeconds);
+		UpdateFirstPersonVisuals(DeltaSeconds);
+	}
+	else if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		// L'étiquette du nom se tourne vers la caméra locale
+		FVector Dir = Cam->GetCameraLocation() - NameTag->GetComponentLocation();
+		Dir.Z = 0.f;
+		if (!Dir.IsNearlyZero())
+		{
+			NameTag->SetWorldRotation(Dir.Rotation());
+		}
+	}
+}
+
+void ALivreurCharacter::UpdateFocus()
+{
+	InteractPrompt = FText::GetEmpty();
+	UsePrompt = FText::GetEmpty();
+	InfoPrompt = FText::GetEmpty();
+	FocusActor.Reset();
+	FocusComp.Reset();
+
+	if (Seat.Truck)
+	{
+		InteractPrompt = FText::FromString(IsDriving()
+			? TEXT("E : Descendre du camion    Z/S : avancer/reculer    Q/D : tourner    Espace : frein à main")
+			: TEXT("E : Descendre du camion"));
+		return;
+	}
+
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+
+	const FVector Start = Camera->GetComponentLocation();
+	const FVector End = Start + PC->GetControlRotation().Vector() * InteractRange;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(LivreurInteract), false, this);
+	if (Carried)
+	{
+		Params.AddIgnoredActor(Carried);
+	}
+	FHitResult Hit;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	{
+		AActor* HitActor = Hit.GetActor();
+		if (HitActor && HitActor->Implements<ULivreurInteractable>())
+		{
+			FocusActor = HitActor;
+			FocusComp = Hit.GetComponent();
+		}
+	}
+
+	if (ILivreurInteractable* I = Cast<ILivreurInteractable>(FocusActor.Get()))
+	{
+		InteractPrompt = I->GetInteractText(this, FocusComp.Get());
+		InfoPrompt = I->GetInfoText(this, FocusComp.Get());
+		FText UseText;
+		float Duration = 0.f;
+		if (!Carried && I->GetUseInfo(this, CurrentTool, UseText, Duration) && Duration > 0.f)
+		{
+			UsePrompt = FText::FromString(FString::Printf(TEXT("Clic gauche (maintenir) [%s] : %s"),
+				*LivreurData::GetToolName(CurrentTool), *UseText.ToString()));
+		}
+	}
+
+	if (Carried && InteractPrompt.IsEmpty())
+	{
+		InteractPrompt = FText::FromString(FString::Printf(TEXT("E : Poser %s    R : Pivoter"), *Carried->GetItemName()));
+	}
+}
+
+void ALivreurCharacter::UpdateUseHold(float DeltaSeconds)
+{
+	if (!bUseHeld)
+	{
+		UseElapsed = 0.f;
+		UseTarget.Reset();
+		return;
+	}
+	AActor* Target = FocusActor.Get();
+	ILivreurInteractable* I = Cast<ILivreurInteractable>(Target);
+	FText Text;
+	float Duration = 0.f;
+	if (!Target || !I || Carried || Seat.Truck || !I->GetUseInfo(this, CurrentTool, Text, Duration) || Duration <= 0.f)
+	{
+		UseElapsed = 0.f;
+		UseTarget.Reset();
+		return;
+	}
+	if (UseTarget.Get() != Target)
+	{
+		UseTarget = Target;
+		UseElapsed = 0.f;
+	}
+	UseDuration = Duration;
+	UseElapsed += DeltaSeconds;
+	if (UseElapsed >= UseDuration)
+	{
+		ServerUse(Target, CurrentTool);
+		// Petite pause pour laisser le serveur répondre avant d'enchaîner l'étape suivante.
+		UseElapsed = -0.35f;
+	}
+}
+
+float ALivreurCharacter::GetHoldProgress() const
+{
+	if (!bUseHeld || !UseTarget.IsValid() || UseDuration <= 0.f)
+	{
+		return 0.f;
+	}
+	return FMath::Clamp(UseElapsed / UseDuration, 0.f, 1.f);
+}
+
+void ALivreurCharacter::UpdateFirstPersonVisuals(float DeltaSeconds)
+{
+	const bool bCarry = Carried != nullptr;
+	const bool bSeated = Seat.Truck != nullptr;
+	const bool bWorking = bUseHeld && UseTarget.IsValid() && UseElapsed > 0.f;
+	ToolAnimTime += DeltaSeconds * (bWorking ? 14.f : 2.f);
+
+	FVector RigOffset = FVector::ZeroVector;
+	FRotator RigRot = FRotator::ZeroRotator;
+	if (bWorking)
+	{
+		RigOffset = FVector(FMath::Sin(ToolAnimTime) * 3.f, 0.f, FMath::Abs(FMath::Sin(ToolAnimTime)) * 2.f);
+		RigRot = FRotator(FMath::Sin(ToolAnimTime) * 6.f, 0.f, CurrentTool == ELivreurTool::Tournevis ? FMath::Sin(ToolAnimTime) * 25.f : 0.f);
+	}
+	else if (!bSeated)
+	{
+		const float Bob = GetVelocity().Size2D() / SprintSpeed;
+		RigOffset = FVector(0.f, FMath::Sin(WalkPhase) * 1.2f * Bob, FMath::Sin(WalkPhase * 2.f) * 1.0f * Bob);
+	}
+	FPRig->SetRelativeLocationAndRotation(RigOffset, RigRot);
+
+	// Bras écartés vers l'avant quand on porte quelque chose
+	if (bCarry)
+	{
+		FPArmR->SetRelativeLocationAndRotation(FVector(40.f, 30.f, -14.f), FRotator(0.f, -12.f, 0.f));
+		FPArmL->SetRelativeLocationAndRotation(FVector(40.f, -30.f, -14.f), FRotator(0.f, 12.f, 0.f));
+		FPHandR->SetRelativeLocation(FVector(63.f, 26.f, -14.f));
+		FPHandL->SetRelativeLocation(FVector(63.f, -26.f, -14.f));
+	}
+	else
+	{
+		FPArmR->SetRelativeLocationAndRotation(FVector(34.f, 21.f, -26.f), FRotator(10.f, -8.f, 0.f));
+		FPArmL->SetRelativeLocationAndRotation(FVector(34.f, -21.f, -26.f), FRotator(10.f, 8.f, 0.f));
+		FPHandR->SetRelativeLocation(FVector(57.f, 18.f, -21.f));
+		FPHandL->SetRelativeLocation(FVector(57.f, -18.f, -21.f));
+	}
+	const bool bShowTool = !bCarry && !bSeated && CurrentTool != ELivreurTool::Mains;
+	FPToolA->SetVisibility(bShowTool);
+	FPToolB->SetVisibility(bShowTool);
+}
+
+void ALivreurCharacter::UpdateToolMeshes()
+{
+	using namespace LivreurStatics;
+	const FLinearColor Grey = LivreurData::SRGB(160, 160, 166);
+	const FLinearColor DarkGrey = LivreurData::SRGB(50, 50, 55);
+	switch (CurrentTool)
+	{
+	case ELivreurTool::Cutter:
+		ConfigureShape(FPToolA, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(14.f, 3.f, 3.f));
+		ConfigureShape(FPToolB, EShape::Cube, FVector(73.f, 17.f, -17.5f), FVector(5.f, 0.6f, 1.6f));
+		SetColor(FPToolA, LivreurData::SRGB(250, 200, 20));
+		SetColor(FPToolB, Grey);
+		SetColor(TPTool, LivreurData::SRGB(250, 200, 20));
+		break;
+	case ELivreurTool::Tournevis:
+		ConfigureShape(FPToolA, EShape::Cylindre, FVector(62.f, 17.f, -18.f), FVector(3.5f, 3.5f, 11.f), FRotator(90.f, 0.f, 0.f));
+		ConfigureShape(FPToolB, EShape::Cylindre, FVector(73.5f, 17.f, -18.f), FVector(0.9f, 0.9f, 12.f), FRotator(90.f, 0.f, 0.f));
+		SetColor(FPToolA, LivreurData::SRGB(210, 30, 30));
+		SetColor(FPToolB, Grey);
+		SetColor(TPTool, LivreurData::SRGB(210, 30, 30));
+		break;
+	case ELivreurTool::CleAllen:
+		ConfigureShape(FPToolA, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(12.f, 1.3f, 1.3f));
+		ConfigureShape(FPToolB, EShape::Cube, FVector(70.f, 17.f, -15.5f), FVector(1.3f, 1.3f, 5.f));
+		SetColor(FPToolA, DarkGrey);
+		SetColor(FPToolB, DarkGrey);
+		SetColor(TPTool, DarkGrey);
+		break;
+	case ELivreurTool::Marteau:
+		ConfigureShape(FPToolA, EShape::Cylindre, FVector(60.f, 17.f, -13.f), FVector(3.f, 3.f, 24.f), FRotator(-20.f, 0.f, 0.f));
+		ConfigureShape(FPToolB, EShape::Cube, FVector(62.f, 17.f, -1.f), FVector(13.f, 4.5f, 4.5f), FRotator(-20.f, 0.f, 0.f));
+		SetColor(FPToolA, LivreurData::SRGB(150, 100, 60));
+		SetColor(FPToolB, DarkGrey);
+		SetColor(TPTool, LivreurData::SRGB(150, 100, 60));
+		break;
+	default:
+		break;
+	}
+	TPTool->SetVisibility(CurrentTool != ELivreurTool::Mains);
+}
+
+// ---------------------------------------------------------------------------
+// Entrées
+// ---------------------------------------------------------------------------
+
+void ALivreurCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetController());
+	UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!PC || !EIC)
+	{
+		return;
+	}
+	PC->EnsureInputCreated();
+	PC->AddInputMapping();
+
+	EIC->BindAction(PC->IA_Move, ETriggerEvent::Triggered, this, &ALivreurCharacter::Input_Move);
+	EIC->BindAction(PC->IA_Move, ETriggerEvent::Completed, this, &ALivreurCharacter::Input_MoveStop);
+	EIC->BindAction(PC->IA_Look, ETriggerEvent::Triggered, this, &ALivreurCharacter::Input_Look);
+	EIC->BindAction(PC->IA_Jump, ETriggerEvent::Started, this, &ALivreurCharacter::Input_JumpStart);
+	EIC->BindAction(PC->IA_Jump, ETriggerEvent::Completed, this, &ALivreurCharacter::Input_JumpStop);
+	EIC->BindAction(PC->IA_Sprint, ETriggerEvent::Started, this, &ALivreurCharacter::Input_SprintStart);
+	EIC->BindAction(PC->IA_Sprint, ETriggerEvent::Completed, this, &ALivreurCharacter::Input_SprintStop);
+	EIC->BindAction(PC->IA_Interact, ETriggerEvent::Started, this, &ALivreurCharacter::Input_Interact);
+	EIC->BindAction(PC->IA_Use, ETriggerEvent::Started, this, &ALivreurCharacter::Input_UseStart);
+	EIC->BindAction(PC->IA_Use, ETriggerEvent::Completed, this, &ALivreurCharacter::Input_UseStop);
+	EIC->BindAction(PC->IA_Rotate, ETriggerEvent::Started, this, &ALivreurCharacter::Input_Rotate);
+	EIC->BindAction(PC->IA_Tool1, ETriggerEvent::Started, this, &ALivreurCharacter::Input_Tool1);
+	EIC->BindAction(PC->IA_Tool2, ETriggerEvent::Started, this, &ALivreurCharacter::Input_Tool2);
+	EIC->BindAction(PC->IA_Tool3, ETriggerEvent::Started, this, &ALivreurCharacter::Input_Tool3);
+	EIC->BindAction(PC->IA_Tool4, ETriggerEvent::Started, this, &ALivreurCharacter::Input_Tool4);
+	EIC->BindAction(PC->IA_Tool5, ETriggerEvent::Started, this, &ALivreurCharacter::Input_Tool5);
+	EIC->BindAction(PC->IA_ToolNext, ETriggerEvent::Started, this, &ALivreurCharacter::Input_ToolNext);
+	EIC->BindAction(PC->IA_ToolPrev, ETriggerEvent::Started, this, &ALivreurCharacter::Input_ToolPrev);
+}
+
+void ALivreurCharacter::Input_Move(const FInputActionValue& Value)
+{
+	const FVector2D V = Value.Get<FVector2D>();
+	if (Seat.Truck)
+	{
+		if (IsDriving())
+		{
+			Seat.Truck->SetDriverInput(V.Y, V.X);
+		}
+		return;
+	}
+	if (Controller)
+	{
+		const FRotator YawRot(0.f, Controller->GetControlRotation().Yaw, 0.f);
+		AddMovementInput(FRotationMatrix(YawRot).GetUnitAxis(EAxis::X), V.Y);
+		AddMovementInput(FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y), V.X);
+	}
+}
+
+void ALivreurCharacter::Input_MoveStop(const FInputActionValue& Value)
+{
+	if (IsDriving())
+	{
+		Seat.Truck->SetDriverInput(0.f, 0.f);
+	}
+}
+
+void ALivreurCharacter::Input_Look(const FInputActionValue& Value)
+{
+	const FVector2D V = Value.Get<FVector2D>();
+	AddControllerYawInput(V.X);
+	AddControllerPitchInput(V.Y);
+}
+
+void ALivreurCharacter::Input_JumpStart()
+{
+	if (IsDriving())
+	{
+		Seat.Truck->SetHandbrake(true);
+		return;
+	}
+	if (!Seat.Truck)
+	{
+		Jump();
+	}
+}
+
+void ALivreurCharacter::Input_JumpStop()
+{
+	if (IsDriving())
+	{
+		Seat.Truck->SetHandbrake(false);
+	}
+	StopJumping();
+}
+
+void ALivreurCharacter::Input_SprintStart()
+{
+	bSprinting = true;
+	if (!HasAuthority())
+	{
+		ServerSetSprint(true);
+	}
+}
+
+void ALivreurCharacter::Input_SprintStop()
+{
+	bSprinting = false;
+	if (!HasAuthority())
+	{
+		ServerSetSprint(false);
+	}
+}
+
+void ALivreurCharacter::Input_Interact()
+{
+	if (Seat.Truck)
+	{
+		ServerInteract(nullptr, nullptr);
+		return;
+	}
+	AActor* Target = FocusActor.Get();
+	ILivreurInteractable* I = Cast<ILivreurInteractable>(Target);
+	if (I && !I->GetInteractText(this, FocusComp.Get()).IsEmpty())
+	{
+		ServerInteract(Target, FocusComp.Get());
+	}
+	else if (Carried)
+	{
+		ServerInteract(nullptr, nullptr);
+	}
+}
+
+void ALivreurCharacter::Input_UseStart()
+{
+	bUseHeld = true;
+	UseElapsed = 0.f;
+}
+
+void ALivreurCharacter::Input_UseStop()
+{
+	bUseHeld = false;
+	UseElapsed = 0.f;
+	UseTarget.Reset();
+}
+
+void ALivreurCharacter::Input_Rotate()
+{
+	if (Carried)
+	{
+		ServerRotateCarried(15.f);
+	}
+}
+
+void ALivreurCharacter::Input_Tool1() { SelectTool(ELivreurTool::Mains); }
+void ALivreurCharacter::Input_Tool2() { SelectTool(ELivreurTool::Cutter); }
+void ALivreurCharacter::Input_Tool3() { SelectTool(ELivreurTool::Tournevis); }
+void ALivreurCharacter::Input_Tool4() { SelectTool(ELivreurTool::CleAllen); }
+void ALivreurCharacter::Input_Tool5() { SelectTool(ELivreurTool::Marteau); }
+
+void ALivreurCharacter::Input_ToolNext()
+{
+	const int32 N = (int32)ELivreurTool::Count;
+	SelectTool((ELivreurTool)(((int32)CurrentTool + 1) % N));
+}
+
+void ALivreurCharacter::Input_ToolPrev()
+{
+	const int32 N = (int32)ELivreurTool::Count;
+	SelectTool((ELivreurTool)(((int32)CurrentTool + N - 1) % N));
+}
+
+void ALivreurCharacter::SelectTool(ELivreurTool Tool)
+{
+	if (Tool == CurrentTool)
+	{
+		return;
+	}
+	CurrentTool = Tool;
+	UseElapsed = 0.f;
+	UpdateToolMeshes();
+	if (!HasAuthority())
+	{
+		ServerSetTool(Tool);
+	}
+}
+
+void ALivreurCharacter::OnRep_Tool()
+{
+	UpdateToolMeshes();
+}
+
+void ALivreurCharacter::OnRep_Carried()
+{
+	UseElapsed = 0.f;
+}
+
+// ---------------------------------------------------------------------------
+// RPC serveur
+// ---------------------------------------------------------------------------
+
+void ALivreurCharacter::ServerInteract_Implementation(AActor* Target, UPrimitiveComponent* Comp)
+{
+	if (Seat.Truck)
+	{
+		Server_LeaveTruck();
+		return;
+	}
+	if (Target && FVector::Dist(Target->GetActorLocation(), GetActorLocation()) < 1500.f)
+	{
+		if (ILivreurInteractable* I = Cast<ILivreurInteractable>(Target))
+		{
+			if (!I->GetInteractText(this, Comp).IsEmpty())
+			{
+				I->Interact(this, Comp);
+				return;
+			}
+		}
+	}
+	if (Carried)
+	{
+		Server_DropCarried();
+	}
+}
+
+void ALivreurCharacter::ServerUse_Implementation(AActor* Target, ELivreurTool Tool)
+{
+	if (!Target || Carried || Seat.Truck || FVector::Dist(Target->GetActorLocation(), GetActorLocation()) > 800.f)
+	{
+		return;
+	}
+	if (ILivreurInteractable* I = Cast<ILivreurInteractable>(Target))
+	{
+		FText Text;
+		float Duration = 0.f;
+		if (I->GetUseInfo(this, Tool, Text, Duration) && Duration > 0.f)
+		{
+			I->Use(this, Tool);
+		}
+	}
+}
+
+void ALivreurCharacter::ServerSetTool_Implementation(ELivreurTool Tool)
+{
+	CurrentTool = Tool;
+	UpdateToolMeshes();
+}
+
+void ALivreurCharacter::ServerSetSprint_Implementation(bool bNewSprint)
+{
+	bSprinting = bNewSprint;
+}
+
+void ALivreurCharacter::ServerRotateCarried_Implementation(float DeltaYaw)
+{
+	if (Carried)
+	{
+		Carried->PlaceYaw = FRotator::NormalizeAxis(Carried->PlaceYaw + DeltaYaw);
+		Carried->SetActorRelativeRotation(FRotator(0.f, Carried->PlaceYaw, 0.f));
+	}
+}
+
+void ALivreurCharacter::ServerSyncTruck_Implementation(ADeliveryTruck* Truck, FVector_NetQuantize10 Location, float Yaw, float Speed)
+{
+	if (Truck && Truck->GetDriver() == this)
+	{
+		Truck->ServerApplySync(Location, Yaw, Speed);
+	}
+}
+
+void ALivreurCharacter::ServerTruckImpact_Implementation(ADeliveryTruck* Truck, float ImpactSpeed)
+{
+	if (Truck && Truck->GetDriver() == this)
+	{
+		Truck->ServerApplyImpact(ImpactSpeed);
+	}
+}
+
+void ALivreurCharacter::ClientSnapTo_Implementation(FVector Location, FRotator Rotation)
+{
+	PendingSnapLocation = Location;
+	PendingSnapRotation = Rotation;
+	bHasPendingSnap = true;
+	if (!AppliedTruck.IsValid())
+	{
+		ApplyPendingSnap();
+	}
+}
+
+void ALivreurCharacter::ApplyPendingSnap()
+{
+	if (!bHasPendingSnap)
+	{
+		return;
+	}
+	bHasPendingSnap = false;
+	SetActorLocation(PendingSnapLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	if (Controller)
+	{
+		Controller->SetControlRotation(FRotator(0.f, PendingSnapRotation.Yaw, 0.f));
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Actions serveur
+// ---------------------------------------------------------------------------
+
+void ALivreurCharacter::NotifyOwner(const FString& Message, const FLinearColor& Color)
+{
+	if (ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetController()))
+	{
+		PC->ClientNotify(Message, Color);
+	}
+}
+
+void ALivreurCharacter::Server_PickUp(ACarryableActor* Item)
+{
+	if (!HasAuthority() || Carried || Seat.Truck || !Item || !Item->CanPickUp(this))
+	{
+		return;
+	}
+	if (Item->InTruck)
+	{
+		Item->InTruck->RemoveCargo(Item);
+	}
+	Item->OnPickedUp(this);
+	Item->Carrier = this;
+	Item->PlaceYaw = 0.f;
+	Item->SetItemState(EItemState::Porte);
+	Item->AttachToComponent(HoldPoint, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	const FVector Ext = Item->GetHalfExtent();
+	Item->SetActorRelativeLocation(FVector(Ext.X + 12.f, 0.f, -Ext.Z));
+	Item->SetActorRelativeRotation(FRotator::ZeroRotator);
+	Carried = Item;
+	OnRep_Carried();
+}
+
+ACarryableActor* ALivreurCharacter::Server_ReleaseCarried()
+{
+	ACarryableActor* Item = Carried;
+	if (!HasAuthority() || !Item)
+	{
+		return nullptr;
+	}
+	Item->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	Item->Carrier = nullptr;
+	Carried = nullptr;
+	OnRep_Carried();
+	return Item;
+}
+
+void ALivreurCharacter::Server_DropCarried()
+{
+	ACarryableActor* Item = Carried;
+	if (!HasAuthority() || !Item)
+	{
+		return;
+	}
+	const FVector Ext = Item->GetHalfExtent();
+	const FVector Forward = FRotator(0.f, GetActorRotation().Yaw, 0.f).Vector();
+	const FVector Origin = GetActorLocation();
+	FVector Target = Origin + Forward * (Ext.X + 45.f);
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(LivreurDrop), false, this);
+	Params.AddIgnoredActor(Item);
+
+	// Ne pas poser l'objet à travers un mur
+	FHitResult WallHit;
+	if (GetWorld()->LineTraceSingleByChannel(WallHit, Origin, Target, ECC_Visibility, Params))
+	{
+		const float Dist = FMath::Max(10.f, WallHit.Distance - Ext.X - 5.f);
+		Target = Origin + Forward * Dist;
+	}
+
+	// Trouver le sol (ou le dessus d'un autre objet : on peut empiler)
+	float FloorZ = Origin.Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FHitResult FloorHit;
+	if (GetWorld()->LineTraceSingleByChannel(FloorHit, Target + FVector(0.f, 0.f, 120.f), Target - FVector(0.f, 0.f, 400.f), ECC_Visibility, Params))
+	{
+		FloorZ = FloorHit.ImpactPoint.Z;
+	}
+
+	Server_ReleaseCarried();
+	Item->SetActorLocationAndRotation(FVector(Target.X, Target.Y, FloorZ), FRotator(0.f, GetActorRotation().Yaw + Item->PlaceYaw, 0.f));
+	Item->SetItemState(EItemState::Libre);
+	Item->OnDropped(this);
+}
+
+void ALivreurCharacter::Server_SitInTruck(ADeliveryTruck* Truck, int32 SeatIndex)
+{
+	if (!HasAuthority() || !Truck || Seat.Truck)
+	{
+		return;
+	}
+	if (Carried)
+	{
+		NotifyOwner(TEXT("Posez d'abord ce que vous portez !"), FLinearColor(1.f, 0.6f, 0.1f));
+		return;
+	}
+	Seat.Truck = Truck;
+	Seat.Seat = SeatIndex;
+	bUseHeld = false;
+	ApplySeatState();
+	ForceNetUpdate();
+}
+
+void ALivreurCharacter::Server_LeaveTruck()
+{
+	ADeliveryTruck* Truck = Seat.Truck;
+	if (!HasAuthority() || !Truck)
+	{
+		return;
+	}
+	const int32 OldSeat = Seat.Seat;
+	Truck->OnSeatLeft(this, OldSeat);
+	const FVector ExitLocation = Truck->GetExitLocation(OldSeat);
+	const FRotator ExitRotation(0.f, Truck->GetActorRotation().Yaw, 0.f);
+	Seat = FLivreurSeatInfo();
+	ApplySeatState();
+	TeleportTo(ExitLocation, ExitRotation, false, false);
+	ForceNetUpdate();
+	ClientSnapTo(GetActorLocation(), ExitRotation);
+}
+
+void ALivreurCharacter::OnRep_Seat()
+{
+	ApplySeatState();
+}
+
+void ALivreurCharacter::ApplySeatState()
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (Seat.Truck)
+	{
+		if (AppliedTruck.Get() == Seat.Truck)
+		{
+			return;
+		}
+		Move->StopMovementImmediately();
+		Move->DisableMovement();
+		Move->SetComponentTickEnabled(false);
+		SetActorEnableCollision(false);
+		AttachToComponent(Seat.Truck->GetRootComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		SetActorRelativeLocation(Seat.Truck->GetSeatLocation(Seat.Seat));
+		SetActorRelativeRotation(FRotator::ZeroRotator);
+		AppliedTruck = Seat.Truck;
+		if (Controller && IsLocallyControlled())
+		{
+			Controller->SetControlRotation(FRotator(0.f, Seat.Truck->GetActorRotation().Yaw, 0.f));
+		}
+	}
+	else if (AppliedTruck.IsValid())
+	{
+		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
+		SetActorEnableCollision(true);
+		Move->SetComponentTickEnabled(true);
+		Move->SetMovementMode(MOVE_Walking);
+		AppliedTruck.Reset();
+		ApplyPendingSnap();
+	}
+}
