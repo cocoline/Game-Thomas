@@ -95,6 +95,11 @@ protected:
 
 	/** Facteur de vitesse donné par l'amélioration du camion. */
 	float GetSpeedUpgradeFactor() const;
+
+	/** Apparence selon le palier d'amélioration du camion (pare-buffle, gyrophares, aileron...). */
+	void ApplyLook(int32 Tier);
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> LookParts;
+	int32 AppliedLookTier = -1;
 	void UpdateEngineSound(float DeltaSeconds);
 	float EngineVolume = 0.f;
 

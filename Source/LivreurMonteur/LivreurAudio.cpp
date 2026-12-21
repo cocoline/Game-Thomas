@@ -283,6 +283,41 @@ namespace
 			AuTone(B, 0.1f, 0.03f, 1800.f, 1700.f, AuSquare, 0.15f, 0.0005f, 3.f);
 			Peak = 0.65f;
 			break;
+		case ELivreurSound::Horn:
+			// Double klaxon de voiture (deux notes désaccordées)
+			Len(0.75f);
+			for (int32 i = 0; i < 2; ++i)
+			{
+				const float T0 = i * 0.32f;
+				AuTone(B, T0, 0.26f, 392.f, 392.f, AuSquare, 0.35f, 0.01f, 0.4f);
+				AuTone(B, T0, 0.26f, 494.f, 494.f, AuSquare, 0.3f, 0.01f, 0.4f);
+				AuTone(B, T0, 0.26f, 196.f, 196.f, AuSaw, 0.2f, 0.01f, 0.4f);
+			}
+			Peak = 0.55f;
+			break;
+		case ELivreurSound::Bird:
+			// Gazouillis : petites montées rapides
+			Len(0.9f);
+			for (int32 i = 0; i < 5; ++i)
+			{
+				const float T0 = i * 0.15f + R.FRandRange(0.f, 0.04f);
+				const float F = R.FRandRange(2600.f, 3600.f);
+				AuTone(B, T0, 0.09f, F, F * R.FRandRange(1.2f, 1.5f), AuSine, 0.5f, 0.004f, 2.5f, false, 0.02f);
+			}
+			Peak = 0.4f;
+			break;
+		case ELivreurSound::Bark:
+			// Aboiement : deux "ouaf"
+			Len(0.6f);
+			for (int32 i = 0; i < 2; ++i)
+			{
+				const float T0 = i * 0.26f;
+				AuTone(B, T0, 0.14f, 520.f, 330.f, AuSaw, 0.6f, 0.004f, 2.f);
+				AuTone(B, T0, 0.14f, 260.f, 170.f, AuSquare, 0.3f, 0.004f, 2.f);
+				AuNoise(B, T0, 0.1f, 0.35f, 0.35f, R, 2.f);
+			}
+			Peak = 0.6f;
+			break;
 		default:
 			Len(0.05f);
 			break;

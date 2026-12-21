@@ -648,6 +648,7 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		"plus grandes et de nouveaux quartiers (niveaux 3, 6 et 9). Au dépôt, les 3 bornes du mur Est permettent\n"
 		"d'acheter des améliorations : Outils (montage plus rapide), Camion (plus rapide, plus solide),\n"
 		"Dépôt (bonus de paie, chargement automatique, recyclage mieux payé).\n"
+		"Chaque amélioration change l'apparence des outils, du camion ou du dépôt.\n"
 		"L'objet porté devient transparent pour voir où le poser. Volume musique / effets : menu pause.\n\n"
 		"COMMANDES\n"
 		"ZQSD/WASD déplacement, Maj courir, Espace sauter (frein à main en camion), E interagir,\n"

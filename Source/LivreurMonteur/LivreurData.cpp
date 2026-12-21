@@ -789,17 +789,17 @@ FString LivreurProgress::TierDescription(EUpgradeKind Kind, int32 Tier)
 	switch (Kind)
 	{
 	case EUpgradeKind::Outils:
-		if (Tier == 1) return TEXT("Outils pro : montage et déballage 20 % plus rapides");
-		if (Tier == 2) return TEXT("Visseuse sans fil : montage 35 % plus rapide");
-		return TEXT("Mallette de compétition : montage 2 fois plus rapide");
+		if (Tier == 1) return TEXT("Outils pro (poignées ergonomiques, clé en T) : montage et déballage 20 % plus rapides");
+		if (Tier == 2) return TEXT("Visseuse sans fil, jeu de clés et maillet : montage 35 % plus rapide");
+		return TEXT("Mallette de compétition (carbone et titane) : montage 2 fois plus rapide");
 	case EUpgradeKind::Camion:
-		if (Tier == 1) return TEXT("Moteur gonflé (+10 % de vitesse), suspensions (-25 % de chocs)");
-		if (Tier == 2) return TEXT("Turbo (+20 % de vitesse), sangles (-50 % de chocs)");
-		return TEXT("Camion neuf (+30 % de vitesse), caisse suspendue (-70 % de chocs)");
+		if (Tier == 1) return TEXT("Pare-buffle et moteur gonflé (+10 % de vitesse), suspensions (-25 % de chocs)");
+		if (Tier == 2) return TEXT("Turbo, gyrophares et échappements chromés (+20 % de vitesse), sangles (-50 % de chocs)");
+		return TEXT("Camion Prestige bleu avec aileron et néons (+30 % de vitesse), caisse suspendue (-70 % de chocs)");
 	default:
-		if (Tier == 1) return TEXT("Service client : +10 % sur chaque paiement");
-		if (Tier == 2) return TEXT("Quai de chargement : les cartons sont chargés tout seuls dans le camion garé au dépôt");
-		return TEXT("Franchise nationale : +25 % sur les paiements, recyclage à 15 €");
+		if (Tier == 1) return TEXT("Dépôt rénové avec chariot élévateur et service client : +10 % sur chaque paiement");
+		if (Tier == 2) return TEXT("Quai automatique (tapis roulant, bras robot) : les cartons sont chargés tout seuls dans le camion garé au dépôt");
+		return TEXT("Franchise nationale (toit solaire, enseigne Premium) : +25 % sur les paiements, recyclage à 15 €");
 	}
 }
 

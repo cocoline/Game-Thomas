@@ -3,10 +3,13 @@
 #include "LivreurData.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "LivreurGameState.h"
+#include "Engine/World.h"
 
 ADepotActor::ADepotActor()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
 	bAlwaysRelevant = true;
 	SetNetUpdateFrequency(1.f);
@@ -100,5 +103,167 @@ void ADepotActor::Build()
 		Light->RegisterComponent();
 		AddInstanceComponent(Light);
 		AddShape(this, SceneRoot, EShape::Cube, FVector(i * 1000.f, 0, H - 20.f), FVector(200, 30, 8), FLinearColor(1.f, 1.f, 0.95f), false);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Améliorations visibles du dépôt
+// ---------------------------------------------------------------------------
+
+UStaticMeshComponent* ADepotActor::AddLookShape(USceneComponent* Parent, EShape Shape, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bCollision, const FRotator& Rot)
+{
+	UStaticMeshComponent* C = LivreurStatics::AddShape(this, Parent ? Parent : SceneRoot.Get(), Shape, Center, Size, Color, bCollision, Rot);
+	LookParts.Add(C);
+	return C;
+}
+
+void ADepotActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Time += DeltaSeconds;
+	if (const ALivreurGameState* GS = GetWorld()->GetGameState<ALivreurGameState>())
+	{
+		const int32 Tier = GS->GetUpgrade(EUpgradeKind::Depot);
+		if (Tier != AppliedTier)
+		{
+			ApplyLook(Tier);
+		}
+	}
+
+	// Tapis roulant : les cartons défilent vers le quai
+	const float BeltStart = -50.f, BeltEnd = 950.f;
+	for (int32 i = 0; i < ConveyorBoxes.Num(); ++i)
+	{
+		const float Span = BeltEnd - BeltStart;
+		const float Y = BeltStart + FMath::Fmod(Time * 120.f + i * Span / ConveyorBoxes.Num(), Span);
+		ConveyorBoxes[i]->SetRelativeLocation(FVector(750.f, Y, 102.f));
+	}
+	// Bras robotisé
+	if (ArmPivot)
+	{
+		ArmPivot->SetRelativeRotation(FRotator(0.f, -90.f + FMath::Sin(Time * 0.9f) * 70.f, 0.f));
+	}
+	// Drapeaux au vent
+	for (int32 i = 0; i < Flags.Num(); ++i)
+	{
+		Flags[i]->SetRelativeRotation(FRotator(0.f, FMath::Sin(Time * 2.3f + i) * 12.f, 0.f));
+	}
+}
+
+void ADepotActor::ApplyLook(int32 Tier)
+{
+	using namespace LivreurStatics;
+	AppliedTier = Tier;
+	for (USceneComponent* C : LookParts)
+	{
+		if (C) { C->DestroyComponent(); }
+	}
+	LookParts.Reset();
+	ConveyorBoxes.Reset();
+	Flags.Reset();
+	ArmPivot = nullptr;
+	if (Tier <= 0)
+	{
+		return;
+	}
+
+	const FLinearColor Orange = LivreurData::SRGB(240, 120, 20);
+	const FLinearColor Dark = LivreurData::SRGB(45, 48, 55);
+	const FLinearColor Grey = LivreurData::SRGB(140, 145, 150);
+	const FLinearColor Yellow = LivreurData::SRGB(250, 210, 30);
+	const FLinearColor Green = LivreurData::SRGB(60, 170, 80);
+	const FLinearColor CartonC = LivreurData::SRGB(190, 145, 95);
+	auto AddLabel = [this](const FString& Text, const FVector& Loc, const FRotator& Rot, float Size, const FColor& Color)
+	{
+		if (UTextRenderComponent* T = AddText(this, SceneRoot, Text, Loc, Rot, Size, Color))
+		{
+			LookParts.Add(T);
+		}
+	};
+
+	// Palier 1 : dépôt rénové (chariot élévateur, allées balisées, banderole)
+	{
+		const FVector F(-1050.f, -560.f, 0.f);
+		AddLookShape(nullptr, EShape::Cube, F + FVector(0.f, 0.f, 55.f), FVector(160.f, 100.f, 70.f), Orange, true);
+		for (float X : { -55.f, 45.f })
+		{
+			for (float Y : { -45.f, 45.f })
+			{
+				AddLookShape(nullptr, EShape::Cube, F + FVector(X, Y, 150.f), FVector(6.f, 6.f, 120.f), Dark);
+				AddLookShape(nullptr, EShape::Cylindre, F + FVector(X, Y * 1.15f, 20.f), FVector(40.f, 40.f, 18.f), Dark, false, FRotator(0.f, 0.f, 90.f));
+			}
+		}
+		AddLookShape(nullptr, EShape::Cube, F + FVector(-5.f, 0.f, 212.f), FVector(130.f, 104.f, 6.f), Dark);
+		AddLookShape(nullptr, EShape::Cube, F + FVector(90.f, 0.f, 130.f), FVector(10.f, 90.f, 240.f), Dark);
+		AddLookShape(nullptr, EShape::Cube, F + FVector(145.f, -30.f, 10.f), FVector(100.f, 12.f, 5.f), Grey);
+		AddLookShape(nullptr, EShape::Cube, F + FVector(145.f, 30.f, 10.f), FVector(100.f, 12.f, 5.f), Grey);
+		AddLookShape(nullptr, EShape::Cube, F + FVector(150.f, 0.f, 45.f), FVector(70.f, 70.f, 60.f), CartonC);
+		for (float X : { -1050.f, 1050.f })
+		{
+			AddLookShape(nullptr, EShape::Cube, FVector(X, 175.f, 6.f), FVector(24.f, 1550.f, 1.f), Green);
+		}
+		AddLookShape(nullptr, EShape::Cube, FVector(0.f, -982.f, 430.f), FVector(6.f, 900.f, 110.f), Orange, false, FRotator(0.f, 90.f, 0.f));
+		AddLabel(TEXT("DÉPÔT RÉNOVÉ - Meubl'Express"), FVector(0.f, -978.f, 430.f), FRotator(0.f, 90.f, 0.f), 50.f, FColor::White);
+	}
+
+	// Palier 2 : quai automatique (tapis roulant, bras robotisé)
+	if (Tier >= 2)
+	{
+		const float X = 750.f;
+		AddLookShape(nullptr, EShape::Cube, FVector(X, 450.f, 75.f), FVector(100.f, 1000.f, 12.f), Dark, true);
+		AddLookShape(nullptr, EShape::Cube, FVector(X, 450.f, 83.f), FVector(84.f, 1000.f, 3.f), LivreurData::SRGB(25, 25, 25));
+		for (float Y = 0.f; Y <= 900.f; Y += 225.f)
+		{
+			AddLookShape(nullptr, EShape::Cube, FVector(X - 42.f, Y, 36.f), FVector(8.f, 8.f, 72.f), Grey);
+			AddLookShape(nullptr, EShape::Cube, FVector(X + 42.f, Y, 36.f), FVector(8.f, 8.f, 72.f), Grey);
+		}
+		for (int32 i = 0; i < 6; ++i)
+		{
+			UStaticMeshComponent* Box = AddLookShape(nullptr, EShape::Cube, FVector(X, 0.f, 102.f), FVector(55.f, 45.f, 36.f), CartonC * (0.9f + 0.04f * i));
+			ConveyorBoxes.Add(Box);
+		}
+		// Bras robotisé au bout du tapis
+		AddLookShape(nullptr, EShape::Cylindre, FVector(X + 120.f, 900.f, 25.f), FVector(80.f, 80.f, 50.f), Yellow, true);
+		ArmPivot = NewObject<USceneComponent>(this);
+		ArmPivot->SetupAttachment(SceneRoot);
+		ArmPivot->SetRelativeLocation(FVector(X + 120.f, 900.f, 50.f));
+		ArmPivot->RegisterComponent();
+		AddInstanceComponent(ArmPivot);
+		LookParts.Add(ArmPivot);
+		AddLookShape(ArmPivot, EShape::Cube, FVector(0.f, 0.f, 75.f), FVector(24.f, 24.f, 150.f), Yellow);
+		AddLookShape(ArmPivot, EShape::Sphere, FVector(0.f, 0.f, 150.f), FVector(34.f, 34.f, 34.f), Dark);
+		AddLookShape(ArmPivot, EShape::Cube, FVector(65.f, 0.f, 150.f), FVector(130.f, 20.f, 20.f), Yellow);
+		AddLookShape(ArmPivot, EShape::Cube, FVector(132.f, 0.f, 128.f), FVector(16.f, 44.f, 36.f), Dark);
+		AddLookShape(nullptr, EShape::Cube, FVector(X, 450.f, 320.f), FVector(6.f, 420.f, 70.f), Dark, false);
+		AddLabel(TEXT("QUAI AUTOMATIQUE"), FVector(X - 5.f, 450.f, 320.f), FRotator(0.f, 180.f, 0.f), 40.f, FColor(120, 255, 140));
+		AddLookShape(nullptr, EShape::Sphere, FVector(X, -60.f, 120.f), FVector(20.f, 20.f, 20.f), LivreurData::SRGB(60, 255, 90));
+	}
+
+	// Palier 3 : dépôt premium (toit solaire, enseigne, drapeaux, plantes)
+	if (Tier >= 3)
+	{
+		for (float X = -1300.f; X <= 1300.f; X += 520.f)
+		{
+			for (float Y : { -600.f, 0.f, 600.f })
+			{
+				AddLookShape(nullptr, EShape::Cube, FVector(X, Y, 665.f), FVector(460.f, 270.f, 8.f), LivreurData::SRGB(25, 45, 95), false, FRotator(0.f, 0.f, 18.f));
+				AddLookShape(nullptr, EShape::Cube, FVector(X, Y + 100.f, 650.f), FVector(10.f, 10.f, 40.f), Grey);
+			}
+		}
+		AddLookShape(nullptr, EShape::Cube, FVector(0.f, 1040.f, 700.f), FVector(900.f, 10.f, 120.f), Dark);
+		AddLabel(TEXT("- PREMIUM -"), FVector(0.f, 1047.f, 700.f), FRotator(0.f, 90.f, 0.f), 90.f, FColor(255, 200, 40));
+		const FLinearColor FlagColors[] = { Orange, LivreurData::SRGB(240, 240, 240), LivreurData::SRGB(30, 80, 170) };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FVector Base(-1300.f - i * 160.f, 1250.f, 0.f);
+			AddLookShape(nullptr, EShape::Cylindre, Base + FVector(0.f, 0.f, 350.f), FVector(10.f, 10.f, 700.f), Grey, true);
+			UStaticMeshComponent* Flag = AddLookShape(nullptr, EShape::Cube, Base + FVector(65.f, 0.f, 640.f), FVector(120.f, 4.f, 80.f), FlagColors[i]);
+			Flags.Add(Flag);
+		}
+		for (const FVector& P : { FVector(-1450.f, 850.f, 0.f), FVector(-1450.f, -450.f, 0.f), FVector(1350.f, 850.f, 0.f) })
+		{
+			AddLookShape(nullptr, EShape::Cylindre, P + FVector(0.f, 0.f, 25.f), FVector(60.f, 60.f, 50.f), LivreurData::SRGB(170, 90, 50), true);
+			AddLookShape(nullptr, EShape::Sphere, P + FVector(0.f, 0.f, 95.f), FVector(90.f, 90.f, 110.f), LivreurData::SRGB(60, 140, 60));
+		}
 	}
 }

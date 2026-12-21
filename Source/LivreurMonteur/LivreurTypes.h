@@ -91,6 +91,9 @@ enum class ELivreurSound : uint8
 	Crash,
 	Recycle,
 	Door,
+	Horn,
+	Bird,
+	Bark,
 	Count UMETA(Hidden)
 };
 

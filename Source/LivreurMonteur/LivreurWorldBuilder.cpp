@@ -10,6 +10,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
+#include "LivreurAmbience.h"
 
 namespace
 {
@@ -159,6 +160,7 @@ bool ALivreurWorldBuilder::IsFreeSpot(const FVector2D& P, float Margin) const
 	{
 		if (WbDistToRoad(P, R) < LivreurLayout::RoadWidth() * 0.5f + 300.f + Margin) { return false; }
 	}
+	if (bHasPark && FVector2D::Distance(P, ParkCenter) < 1500.f + Margin) { return false; }
 	const FVector Depot = LivreurLayout::DepotCenter();
 	if (FMath::Abs(P.X - Depot.X) < 2600.f + Margin && FMath::Abs(P.Y - Depot.Y) < 1700.f + Margin) { return false; }
 	for (const FHouseDef& H : LivreurData::GetHouses())
@@ -284,6 +286,20 @@ void ALivreurWorldBuilder::BuildDistrict(int32 District)
 		}
 	}
 
+	// Mobilier urbain
+	FRandomStream FurnitureRand(900 + District * 31);
+	for (int32 i = 0; i < LivreurLayout::GetRoads().Num(); ++i)
+	{
+		if (LivreurLayout::GetRoads()[i].District == District)
+		{
+			BuildStreetFurniture(i, FurnitureRand);
+		}
+	}
+	if (District == 0)
+	{
+		BuildPark();
+	}
+
 	// Haies devant les maisons du quartier
 	UInstancedStaticMeshComponent* Bushes = MakeInstanced(EShape::Sphere, LivreurData::SRGB(70, 135, 60), false);
 	for (const FHouseDef& H : LivreurData::GetHouses())
@@ -328,5 +344,154 @@ void ALivreurWorldBuilder::BuildDistrict(int32 District)
 		AddShape(this, SceneRoot, EShape::Cube, S.Loc + FVector(0, 0, 300.f), FVector(4, 320, 50), LivreurData::SRGB(30, 80, 160), false, R);
 		AddText(this, SceneRoot, S.Text, S.Loc + FVector(0, 0, 300.f) + R.Vector() * 3.f, R, 24.f, FColor::White);
 		AddText(this, SceneRoot, S.Text, S.Loc + FVector(0, 0, 300.f) - R.Vector() * 3.f, R + FRotator(0, 180, 0), 24.f, FColor::White);
+	}
+
+	// Habitants, circulation et oiseaux du quartier
+	LivreurAmbience::SpawnDistrict(GetWorld(), District);
+}
+
+void ALivreurWorldBuilder::AddBench(const FTransform& T, FRandomStream& Rand, float SitterChance)
+{
+	using namespace LivreurStatics;
+	const FLinearColor Wood = LivreurData::SRGB(150, 100, 55);
+	const FLinearColor Metal = LivreurData::SRGB(45, 50, 55);
+	const FRotator Rot = T.Rotator();
+	AddShape(this, SceneRoot, EShape::Cube, T.TransformPosition(FVector(0.f, 0.f, 45.f)), FVector(50.f, 160.f, 8.f), Wood, true, Rot);
+	AddShape(this, SceneRoot, EShape::Cube, T.TransformPosition(FVector(-24.f, 0.f, 75.f)), FVector(8.f, 160.f, 40.f), Wood, false, Rot);
+	AddShape(this, SceneRoot, EShape::Cube, T.TransformPosition(FVector(0.f, -70.f, 22.f)), FVector(44.f, 8.f, 44.f), Metal, false, Rot);
+	AddShape(this, SceneRoot, EShape::Cube, T.TransformPosition(FVector(0.f, 70.f, 22.f)), FVector(44.f, 8.f, 44.f), Metal, false, Rot);
+	if (Rand.FRand() < SitterChance)
+	{
+		const FTransform Seat(Rot, T.TransformPosition(FVector(0.f, Rand.FRandRange(-40.f, 40.f), 0.f)));
+		LivreurAmbience::SpawnSitter(GetWorld(), Seat, Rand.RandRange(1, 1000000));
+	}
+}
+
+void ALivreurWorldBuilder::BuildStreetFurniture(int32 RoadIndex, FRandomStream& Rand)
+{
+	using namespace LivreurStatics;
+	const FLivreurRoad& R = LivreurLayout::GetRoads()[RoadIndex];
+	const bool bH = WbIsHorizontal(R);
+	const float Fixed = bH ? R.A.Y : R.A.X;
+	const float Min = bH ? FMath::Min(R.A.X, R.B.X) : FMath::Min(R.A.Y, R.B.Y);
+	const float Max = bH ? FMath::Max(R.A.X, R.B.X) : FMath::Max(R.A.Y, R.B.Y);
+	const float HalfW = LivreurLayout::RoadWidth() * 0.5f;
+	const TArray<float> Cross = WbCrossings(R);
+	auto At = [bH, Fixed](float Along, float Across, float Z) { return bH ? FVector(Along, Fixed + Across, Z) : FVector(Fixed + Across, Along, Z); };
+
+	const FLinearColor BinColor = LivreurData::SRGB(40, 95, 60);
+	const FLinearColor Planter = LivreurData::SRGB(160, 150, 140);
+	const FLinearColor Leaves = LivreurData::SRGB(70, 140, 60);
+	const FLinearColor Flowers[] = { LivreurData::SRGB(230, 60, 80), LivreurData::SRGB(250, 210, 40), LivreurData::SRGB(240, 240, 250), LivreurData::SRGB(170, 90, 200) };
+
+	for (float A = Min + 1300.f; A < Max - 600.f; A += Rand.FRandRange(1900.f, 2700.f))
+	{
+		bool bNearCross = false;
+		for (float C : Cross) { bNearCross |= FMath::Abs(A - C) < HalfW + 600.f; }
+		if (bNearCross) { continue; }
+		for (float Sign : { -1.f, 1.f })
+		{
+			const FVector P = At(A, Sign * (HalfW + 215.f), 3.f);
+			// Pas devant le dépôt ni dans les allées des maisons
+			if (FMath::Abs(P.X) < 2000.f && P.Y < 0.f && P.Y > -1700.f) { continue; }
+			bool bDriveway = false;
+			for (const FHouseDef& H : LivreurData::GetHouses())
+			{
+				const FVector Front = FTransform(FRotator(0.f, H.Yaw, 0.f), H.Location).TransformPosition(FVector(H.Depth * 0.5f + 900.f, 0, 0));
+				bDriveway |= FVector2D::Distance(FVector2D(P), FVector2D(Front)) < 900.f;
+			}
+			if (bDriveway) { continue; }
+
+			// Le banc regarde la route
+			const FVector Facing = bH ? FVector(0.f, -Sign, 0.f) : FVector(-Sign, 0.f, 0.f);
+			const FTransform T(Facing.Rotation(), P);
+			const float Roll = Rand.FRand();
+			if (Roll < 0.55f)
+			{
+				AddBench(T, Rand, 0.3f);
+				AddShape(this, SceneRoot, EShape::Cylindre, T.TransformPosition(FVector(0.f, 130.f, 45.f)), FVector(42.f, 42.f, 90.f), BinColor, true);
+			}
+			else if (Roll < 0.85f)
+			{
+				// Jardinière fleurie
+				AddShape(this, SceneRoot, EShape::Cube, T.TransformPosition(FVector(0.f, 0.f, 22.f)), FVector(60.f, 160.f, 44.f), Planter, true, T.Rotator());
+				for (int32 k = -1; k <= 1; ++k)
+				{
+					AddShape(this, SceneRoot, EShape::Sphere, T.TransformPosition(FVector(0.f, k * 50.f, 55.f)), FVector(55.f, 55.f, 40.f), Leaves, false);
+					AddShape(this, SceneRoot, EShape::Sphere, T.TransformPosition(FVector(8.f, k * 50.f + 10.f, 74.f)), FVector(16.f, 16.f, 16.f), Flowers[Rand.RandRange(0, 3)], false);
+				}
+			}
+			else
+			{
+				// Arrêt de bus ou boîte aux lettres
+				AddShape(this, SceneRoot, EShape::Cube, T.TransformPosition(FVector(-40.f, 0.f, 125.f)), FVector(6.f, 260.f, 250.f), LivreurData::SRGB(150, 190, 220), false, T.Rotator());
+				AddShape(this, SceneRoot, EShape::Cube, T.TransformPosition(FVector(-10.f, 0.f, 255.f)), FVector(80.f, 280.f, 10.f), LivreurData::SRGB(60, 65, 75), false, T.Rotator());
+				AddBench(T, Rand, 0.45f);
+				AddText(this, SceneRoot, TEXT("BUS 7"), T.TransformPosition(FVector(-36.f, 0.f, 215.f)), T.Rotator(), 30.f, FColor(30, 30, 30));
+			}
+		}
+	}
+}
+
+void ALivreurWorldBuilder::BuildPark()
+{
+	using namespace LivreurStatics;
+	// Cherche un terrain libre près du centre-ville
+	FVector2D Spot(FLT_MAX, FLT_MAX);
+	for (float X = 3000.f; X <= 10000.f && Spot.X == FLT_MAX; X += 500.f)
+	{
+		for (float Y : { 3500.f, -3500.f, 4500.f, -4500.f, 5500.f, -5500.f })
+		{
+			if (IsFreeSpot(FVector2D(X, Y), 700.f)) { Spot = FVector2D(X, Y); break; }
+		}
+	}
+	if (Spot.X == FLT_MAX)
+	{
+		return;
+	}
+	bHasPark = true;
+	ParkCenter = Spot;
+	const FVector C(Spot.X, Spot.Y, 0.f);
+	const FLinearColor Stone = LivreurData::SRGB(190, 185, 175);
+	const FLinearColor Water = LivreurData::SRGB(70, 150, 220);
+	const FLinearColor Path = LivreurData::SRGB(205, 190, 150);
+
+	// Pelouse, allées et fontaine
+	AddShape(this, SceneRoot, EShape::Cylindre, C + FVector(0, 0, 1.f), FVector(2600.f, 2600.f, 2.f), LivreurData::SRGB(110, 165, 80), false);
+	AddShape(this, SceneRoot, EShape::Cube, C + FVector(0, 0, 2.5f), FVector(2500.f, 220.f, 2.f), Path, false);
+	AddShape(this, SceneRoot, EShape::Cube, C + FVector(0, 0, 2.6f), FVector(220.f, 2500.f, 2.f), Path, false);
+	AddShape(this, SceneRoot, EShape::Cylindre, C + FVector(0, 0, 30.f), FVector(560.f, 560.f, 60.f), Stone, true);
+	AddShape(this, SceneRoot, EShape::Cylindre, C + FVector(0, 0, 58.f), FVector(520.f, 520.f, 6.f), Water, false);
+	AddShape(this, SceneRoot, EShape::Cylindre, C + FVector(0, 0, 130.f), FVector(50.f, 50.f, 160.f), Stone, true);
+	AddShape(this, SceneRoot, EShape::Cylindre, C + FVector(0, 0, 210.f), FVector(200.f, 200.f, 24.f), Stone, false);
+	AddShape(this, SceneRoot, EShape::Cylindre, C + FVector(0, 0, 224.f), FVector(180.f, 180.f, 4.f), Water, false);
+	AddShape(this, SceneRoot, EShape::Cone, C + FVector(0, 0, 265.f), FVector(40.f, 40.f, 80.f), Water, false);
+	AddText(this, SceneRoot, TEXT("Square de la Cheville"), C + FVector(0, -1250.f, 160.f), FRotator(0.f, -90.f, 0.f), 40.f, FColor(40, 60, 40));
+	AddShape(this, SceneRoot, EShape::Cube, C + FVector(0, -1252.f, 140.f), FVector(500.f, 6.f, 80.f), LivreurData::SRGB(235, 225, 200), false);
+
+	// Bancs autour de la fontaine
+	FRandomStream Rand(321);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float Yaw = 45.f + i * 90.f;
+		const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+		AddBench(FTransform((-Dir).Rotation(), C + Dir * 720.f), Rand, 0.6f);
+	}
+	// Arbres et massifs de fleurs
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const FVector Dir = FRotator(0.f, i * 60.f + 15.f, 0.f).Vector();
+		const FVector P = C + Dir * Rand.FRandRange(1000.f, 1200.f);
+		AddShape(this, SceneRoot, EShape::Cylindre, P + FVector(0, 0, 150.f), FVector(35.f, 35.f, 300.f), LivreurData::SRGB(100, 70, 45), true);
+		AddShape(this, SceneRoot, EShape::Sphere, P + FVector(0, 0, 360.f), FVector(260.f, 260.f, 230.f), LivreurData::SRGB(70, 130, 55), false);
+		const FVector Bed = C + FRotator(0.f, i * 60.f + 45.f, 0.f).Vector() * 450.f;
+		AddShape(this, SceneRoot, EShape::Sphere, Bed + FVector(0, 0, 10.f), FVector(160.f, 160.f, 40.f), LivreurData::SRGB(60, 120, 50), false);
+		for (int32 k = 0; k < 5; ++k)
+		{
+			const FVector F = Bed + FVector(Rand.FRandRange(-55.f, 55.f), Rand.FRandRange(-55.f, 55.f), 30.f);
+			static const uint8 Cols[4][3] = { { 230, 60, 80 }, { 250, 210, 40 }, { 245, 245, 250 }, { 170, 90, 200 } };
+			const int32 Ci = Rand.RandRange(0, 3);
+			AddShape(this, SceneRoot, EShape::Sphere, F, FVector(20.f, 20.f, 20.f), LivreurData::SRGB(Cols[Ci][0], Cols[Ci][1], Cols[Ci][2]), false);
+		}
 	}
 }

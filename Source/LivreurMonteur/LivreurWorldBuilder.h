@@ -30,6 +30,11 @@ protected:
 	/** Routes, trottoirs, marquages, lampadaires et panneaux d'un quartier. */
 	void BuildDistrict(int32 District);
 	void BuildVegetation();
+	/** Bancs, poubelles et jardinières le long des trottoirs d'une route. */
+	void BuildStreetFurniture(int32 RoadIndex, FRandomStream& Rand);
+	/** Petit parc avec fontaine (centre-ville). */
+	void BuildPark();
+	void AddBench(const FTransform& T, FRandomStream& Rand, float SitterChance);
 	UInstancedStaticMeshComponent* MakeInstanced(EShape Shape, const FLinearColor& Color, bool bCollision);
 	bool IsFreeSpot(const FVector2D& P, float Margin) const;
 
@@ -40,4 +45,6 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UExponentialHeightFogComponent> Fog;
 
 	int32 BuiltDistricts = 0;
+	bool bHasPark = false;
+	FVector2D ParkCenter = FVector2D::ZeroVector;
 };

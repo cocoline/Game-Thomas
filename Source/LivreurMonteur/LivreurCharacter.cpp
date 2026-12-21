@@ -72,6 +72,8 @@ ALivreurCharacter::ALivreurCharacter()
 	FPHandL = MakeFP(TEXT("FPHandL"), EShape::Sphere, FVector(57.f, -18.f, -21.f), FVector(11.f, 11.f, 11.f), FRotator::ZeroRotator);
 	FPToolA = MakeFP(TEXT("FPToolA"), EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(14.f, 3.f, 3.f), FRotator::ZeroRotator);
 	FPToolB = MakeFP(TEXT("FPToolB"), EShape::Cube, FVector(73.f, 17.f, -17.5f), FVector(5.f, 1.f, 1.5f), FRotator::ZeroRotator);
+	FPToolC = MakeFP(TEXT("FPToolC"), EShape::Cube, FVector(60.f, 17.f, -18.f), FVector(4.f, 4.f, 4.f), FRotator::ZeroRotator);
+	FPToolD = MakeFP(TEXT("FPToolD"), EShape::Cube, FVector(60.f, 17.f, -18.f), FVector(4.f, 4.f, 4.f), FRotator::ZeroRotator);
 
 	LivreurMannequin::Create(this, GetMesh(), Body, TEXT("Corps"));
 	LivreurMannequin::SetOwnerNoSee(Body, true);
@@ -81,6 +83,11 @@ ALivreurCharacter::ALivreurCharacter()
 	LivreurStatics::ConfigureShape(TPTool, EShape::Cube, FVector(8.f, 0.f, -4.f), FVector(16.f, 3.f, 3.f));
 	TPTool->SetOwnerNoSee(true);
 	TPTool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TPToolB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TPToolB"));
+	TPToolB->SetupAttachment(Body.HandR);
+	LivreurStatics::ConfigureShape(TPToolB, EShape::Cube, FVector(18.f, 0.f, -4.f), FVector(5.f, 2.f, 2.f));
+	TPToolB->SetOwnerNoSee(true);
+	TPToolB->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	NameTag = CreateDefaultSubobject<UTextRenderComponent>(TEXT("NameTag"));
 	NameTag->SetupAttachment(GetMesh());
@@ -181,6 +188,15 @@ void ALivreurCharacter::Tick(float DeltaSeconds)
 	const float Vel = GetVelocity().Size2D();
 	WalkPhase += DeltaSeconds * Vel / 28.f;
 	LivreurMannequin::Animate(Body, WalkPhase, FMath::Clamp(Vel / 420.f, 0.f, 1.f), Carried != nullptr, Seat.Truck != nullptr);
+
+	// Les outils changent de forme quand l'équipe les améliore (palier répliqué par le GameState)
+	if (const ALivreurGameState* ToolGS = GetWorld()->GetGameState<ALivreurGameState>())
+	{
+		if (ToolGS->GetUpgrade(EUpgradeKind::Outils) != AppliedToolTier)
+		{
+			UpdateToolMeshes();
+		}
+	}
 
 	if (IsLocallyControlled())
 	{
@@ -363,49 +379,189 @@ void ALivreurCharacter::UpdateFirstPersonVisuals(float DeltaSeconds)
 		FPHandL->SetRelativeLocation(FVector(57.f, -18.f, -21.f));
 	}
 	const bool bShowTool = !bCarry && !bSeated && CurrentTool != ELivreurTool::Mains;
-	FPToolA->SetVisibility(bShowTool);
-	FPToolB->SetVisibility(bShowTool);
+	FPToolA->SetVisibility(bShowTool && (FPToolMask & 0x1));
+	FPToolB->SetVisibility(bShowTool && (FPToolMask & 0x2));
+	FPToolC->SetVisibility(bShowTool && (FPToolMask & 0x4));
+	FPToolD->SetVisibility(bShowTool && (FPToolMask & 0x8));
 }
 
 void ALivreurCharacter::UpdateToolMeshes()
 {
 	using namespace LivreurStatics;
+	const ALivreurGameState* GS = GetWorld() ? GetWorld()->GetGameState<ALivreurGameState>() : nullptr;
+	const int32 Tier = GS ? FMath::Clamp(GS->GetUpgrade(EUpgradeKind::Outils), 0, 3) : 0;
+	AppliedToolTier = GS ? GS->GetUpgrade(EUpgradeKind::Outils) : -1;
+
+	const FLinearColor Yellow = LivreurData::SRGB(250, 200, 20);
 	const FLinearColor Grey = LivreurData::SRGB(160, 160, 166);
 	const FLinearColor DarkGrey = LivreurData::SRGB(50, 50, 55);
+	const FLinearColor Black = LivreurData::SRGB(25, 25, 28);
+	const FLinearColor Red = LivreurData::SRGB(210, 30, 30);
+	const FLinearColor Orange = LivreurData::SRGB(240, 120, 20);
+	const FLinearColor Chrome = LivreurData::SRGB(205, 210, 222);
+	const FLinearColor Carbon = LivreurData::SRGB(32, 34, 42);
+	const FLinearColor Gold = LivreurData::SRGB(235, 185, 40);
+	const FLinearColor Glow = LivreurData::SRGB(60, 235, 255);
+	const FLinearColor Wood = LivreurData::SRGB(150, 100, 60);
+
+	UStaticMeshComponent* FP[4] = { FPToolA, FPToolB, FPToolC, FPToolD };
+	FPToolMask = 0;
+	auto Part = [&](int32 Index, EShape Shape, const FVector& Loc, const FVector& Size, const FLinearColor& Color, const FRotator& Rot = FRotator::ZeroRotator)
+	{
+		ConfigureShape(FP[Index], Shape, Loc, Size, Rot);
+		SetColor(FP[Index], Color);
+		FPToolMask = (uint8)(FPToolMask | (1 << Index));
+	};
+	// Vue à la 3e personne : forme principale + accent
+	auto Third = [&](EShape Shape, const FVector& Loc, const FVector& Size, const FLinearColor& Color, EShape ShapeB, const FVector& LocB, const FVector& SizeB, const FLinearColor& ColorB)
+	{
+		ConfigureShape(TPTool, Shape, Loc, Size);
+		SetColor(TPTool, Color);
+		ConfigureShape(TPToolB, ShapeB, LocB, SizeB);
+		SetColor(TPToolB, ColorB);
+	};
+	const FRotator AlongX(90.f, 0.f, 0.f);  // cylindre couché dans l'axe de visée
+	const FRotator Tilt(-20.f, 0.f, 0.f);   // manche de marteau
+
 	switch (CurrentTool)
 	{
 	case ELivreurTool::Cutter:
-		ConfigureShape(FPToolA, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(14.f, 3.f, 3.f));
-		ConfigureShape(FPToolB, EShape::Cube, FVector(73.f, 17.f, -17.5f), FVector(5.f, 0.6f, 1.6f));
-		SetColor(FPToolA, LivreurData::SRGB(250, 200, 20));
-		SetColor(FPToolB, Grey);
-		SetColor(TPTool, LivreurData::SRGB(250, 200, 20));
+		if (Tier == 0)
+		{
+			Part(0, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(14.f, 3.f, 3.f), Yellow);
+			Part(1, EShape::Cube, FVector(73.f, 17.f, -17.5f), FVector(5.f, 0.6f, 1.6f), Grey);
+		}
+		else if (Tier == 1)
+		{
+			// Cutter ergonomique : poignée caoutchouc, lame plus longue
+			Part(0, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(14.f, 3.4f, 3.4f), Orange);
+			Part(1, EShape::Cube, FVector(75.f, 17.f, -17.5f), FVector(7.f, 0.6f, 1.8f), Grey);
+			Part(2, EShape::Cube, FVector(59.f, 17.f, -18.f), FVector(8.f, 3.8f, 3.8f), Black);
+		}
+		else if (Tier == 2)
+		{
+			// Cutter métal à curseur
+			Part(0, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(16.f, 3.2f, 3.6f), Chrome);
+			Part(1, EShape::Cube, FVector(76.f, 17.f, -17.4f), FVector(8.f, 0.6f, 2.f), Grey);
+			Part(2, EShape::Cube, FVector(59.f, 17.f, -18.4f), FVector(9.f, 3.6f, 3.2f), Black);
+			Part(3, EShape::Cube, FVector(66.f, 17.f, -16.f), FVector(3.f, 1.6f, 1.4f), Red);
+		}
+		else
+		{
+			// Cutter "laser" : carbone, lame lumineuse, bague dorée
+			Part(0, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(16.f, 3.4f, 3.8f), Carbon);
+			Part(1, EShape::Cube, FVector(78.f, 17.f, -17.4f), FVector(10.f, 0.8f, 2.2f), Glow);
+			Part(2, EShape::Cube, FVector(72.5f, 17.f, -18.f), FVector(1.5f, 4.f, 4.2f), Gold);
+			Part(3, EShape::Cube, FVector(57.f, 17.f, -18.f), FVector(5.f, 3.6f, 3.6f), Gold);
+		}
+		Third(EShape::Cube, FVector(8.f, 0.f, -4.f), FVector(16.f, 3.f, 3.f), Tier >= 3 ? Carbon : (Tier == 2 ? Chrome : (Tier == 1 ? Orange : Yellow)),
+			EShape::Cube, FVector(19.f, 0.f, -4.f), FVector(6.f, 1.f, 2.f), Tier >= 3 ? Glow : Grey);
 		break;
+
 	case ELivreurTool::Tournevis:
-		ConfigureShape(FPToolA, EShape::Cylindre, FVector(62.f, 17.f, -18.f), FVector(3.5f, 3.5f, 11.f), FRotator(90.f, 0.f, 0.f));
-		ConfigureShape(FPToolB, EShape::Cylindre, FVector(73.5f, 17.f, -18.f), FVector(0.9f, 0.9f, 12.f), FRotator(90.f, 0.f, 0.f));
-		SetColor(FPToolA, LivreurData::SRGB(210, 30, 30));
-		SetColor(FPToolB, Grey);
-		SetColor(TPTool, LivreurData::SRGB(210, 30, 30));
+		if (Tier <= 1)
+		{
+			Part(0, EShape::Cylindre, FVector(62.f, 17.f, -18.f), FVector(Tier ? 4.f : 3.5f, Tier ? 4.f : 3.5f, 11.f), Red, AlongX);
+			Part(1, EShape::Cylindre, FVector(Tier ? 74.f : 73.5f, 17.f, -18.f), FVector(0.9f, 0.9f, Tier ? 14.f : 12.f), Tier ? Chrome : Grey, AlongX);
+			if (Tier == 1)
+			{
+				// Tournevis bi-matière
+				Part(2, EShape::Cylindre, FVector(61.f, 17.f, -18.f), FVector(4.4f, 4.4f, 4.f), Black, AlongX);
+			}
+			Third(EShape::Cylindre, FVector(6.f, 0.f, -4.f), FVector(3.5f, 3.5f, 11.f), Red, EShape::Cylindre, FVector(16.f, 0.f, -4.f), FVector(1.f, 1.f, 10.f), Grey);
+			// Les cylindres de la vue 3e personne sont couchés eux aussi
+			TPTool->SetRelativeRotation(AlongX);
+			TPToolB->SetRelativeRotation(AlongX);
+		}
+		else
+		{
+			// Visseuse électrique (palier 2) puis visseuse turbo (palier 3) : forme de pistolet
+			const bool bTurbo = Tier >= 3;
+			Part(0, EShape::Cube, FVector(64.f, 17.f, -13.f), bTurbo ? FVector(17.f, 4.4f, 5.4f) : FVector(16.f, 4.f, 5.f), bTurbo ? Carbon : Yellow);
+			Part(1, EShape::Cylindre, FVector(bTurbo ? 77.f : 75.5f, 17.f, -13.f), FVector(1.1f, 1.1f, bTurbo ? 10.f : 8.f), bTurbo ? Gold : Chrome, AlongX);
+			Part(2, EShape::Cube, FVector(60.f, 17.f, -20.f), FVector(4.f, 3.6f, 10.f), bTurbo ? Orange : Black);
+			Part(3, EShape::Cube, FVector(59.f, 17.f, -26.f), FVector(7.5f, 5.f, 3.6f), bTurbo ? Glow : Black);
+			Third(EShape::Cube, FVector(8.f, 0.f, 3.f), FVector(14.f, 4.f, 5.f), bTurbo ? Carbon : Yellow,
+				EShape::Cube, FVector(3.f, 0.f, -3.f), FVector(4.f, 3.6f, 10.f), bTurbo ? Orange : Black);
+		}
 		break;
+
 	case ELivreurTool::CleAllen:
-		ConfigureShape(FPToolA, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(12.f, 1.3f, 1.3f));
-		ConfigureShape(FPToolB, EShape::Cube, FVector(70.f, 17.f, -15.5f), FVector(1.3f, 1.3f, 5.f));
-		SetColor(FPToolA, DarkGrey);
-		SetColor(FPToolB, DarkGrey);
-		SetColor(TPTool, DarkGrey);
+		if (Tier == 0)
+		{
+			Part(0, EShape::Cube, FVector(64.f, 17.f, -18.f), FVector(12.f, 1.3f, 1.3f), DarkGrey);
+			Part(1, EShape::Cube, FVector(70.f, 17.f, -15.5f), FVector(1.3f, 1.3f, 5.f), DarkGrey);
+		}
+		else if (Tier == 1)
+		{
+			// Clé à poignée en T
+			Part(0, EShape::Cube, FVector(67.f, 17.f, -18.f), FVector(15.f, 1.3f, 1.3f), Chrome);
+			Part(2, EShape::Cube, FVector(59.f, 17.f, -18.f), FVector(3.f, 9.f, 3.f), Red);
+		}
+		else if (Tier == 2)
+		{
+			// Jeu de clés pliant
+			Part(0, EShape::Cube, FVector(62.f, 17.f, -18.f), FVector(12.f, 3.5f, 3.f), Red);
+			Part(1, EShape::Cube, FVector(71.f, 17.f, -17.f), FVector(9.f, 1.2f, 1.2f), DarkGrey, FRotator(0.f, 8.f, 0.f));
+			Part(2, EShape::Cube, FVector(70.f, 18.5f, -18.8f), FVector(7.f, 1.2f, 1.2f), DarkGrey, FRotator(0.f, -18.f, 0.f));
+			Part(3, EShape::Cylindre, FVector(67.f, 17.f, -18.f), FVector(2.f, 2.f, 4.f), Chrome, FRotator(0.f, 0.f, 90.f));
+		}
+		else
+		{
+			// Tournevis hexagonal à cliquet
+			Part(0, EShape::Cylindre, FVector(61.f, 17.f, -18.f), FVector(4.2f, 4.2f, 12.f), Carbon, AlongX);
+			Part(1, EShape::Cylindre, FVector(74.f, 17.f, -18.f), FVector(1.4f, 1.4f, 12.f), Chrome, AlongX);
+			Part(2, EShape::Cylindre, FVector(66.5f, 17.f, -18.f), FVector(4.8f, 4.8f, 1.6f), Gold, AlongX);
+			Part(3, EShape::Sphere, FVector(68.5f, 17.f, -18.f), FVector(2.8f, 2.8f, 2.8f), Glow);
+		}
+		Third(EShape::Cube, FVector(8.f, 0.f, -4.f), FVector(12.f, Tier == 2 ? 3.f : 1.5f, Tier == 2 ? 3.f : 1.5f), Tier >= 3 ? Carbon : (Tier == 2 ? Red : DarkGrey),
+			EShape::Cube, Tier == 1 ? FVector(1.f, 0.f, -4.f) : FVector(15.f, 0.f, -2.f), Tier == 1 ? FVector(3.f, 9.f, 3.f) : FVector(1.5f, 1.5f, 5.f), Tier == 1 ? Red : (Tier >= 3 ? Gold : DarkGrey));
 		break;
+
 	case ELivreurTool::Marteau:
-		ConfigureShape(FPToolA, EShape::Cylindre, FVector(60.f, 17.f, -13.f), FVector(3.f, 3.f, 24.f), FRotator(-20.f, 0.f, 0.f));
-		ConfigureShape(FPToolB, EShape::Cube, FVector(62.f, 17.f, -1.f), FVector(13.f, 4.5f, 4.5f), FRotator(-20.f, 0.f, 0.f));
-		SetColor(FPToolA, LivreurData::SRGB(150, 100, 60));
-		SetColor(FPToolB, DarkGrey);
-		SetColor(TPTool, LivreurData::SRGB(150, 100, 60));
+		if (Tier == 0)
+		{
+			Part(0, EShape::Cylindre, FVector(60.f, 17.f, -13.f), FVector(3.f, 3.f, 24.f), Wood, Tilt);
+			Part(1, EShape::Cube, FVector(62.f, 17.f, -1.f), FVector(13.f, 4.5f, 4.5f), DarkGrey, Tilt);
+		}
+		else if (Tier == 1)
+		{
+			// Marteau fibre de verre avec arrache-clou
+			Part(0, EShape::Cylindre, FVector(60.f, 17.f, -13.f), FVector(3.f, 3.f, 24.f), Yellow, Tilt);
+			Part(1, EShape::Cube, FVector(63.f, 17.f, -1.f), FVector(11.f, 4.5f, 4.5f), Grey, Tilt);
+			Part(2, EShape::Cylindre, FVector(58.5f, 17.f, -17.f), FVector(3.5f, 3.5f, 9.f), Black, Tilt);
+			Part(3, EShape::Cube, FVector(55.5f, 17.f, 1.f), FVector(6.f, 3.f, 2.f), Grey, FRotator(-50.f, 0.f, 0.f));
+		}
+		else if (Tier == 2)
+		{
+			// Maillet de montage en caoutchouc
+			Part(0, EShape::Cylindre, FVector(60.f, 17.f, -13.f), FVector(3.2f, 3.2f, 24.f), Wood, Tilt);
+			Part(1, EShape::Cylindre, FVector(62.f, 17.f, -1.f), FVector(8.5f, 8.5f, 16.f), Black, FRotator(70.f, 0.f, 0.f));
+			Part(2, EShape::Cylindre, FVector(69.5f, 17.f, 1.7f), FVector(8.8f, 8.8f, 1.f), LivreurData::SRGB(235, 235, 235), FRotator(70.f, 0.f, 0.f));
+		}
+		else
+		{
+			// Marteau titane
+			Part(0, EShape::Cylindre, FVector(60.f, 17.f, -13.f), FVector(3.f, 3.f, 25.f), Carbon, Tilt);
+			Part(1, EShape::Cube, FVector(62.f, 17.f, -1.f), FVector(16.f, 5.2f, 5.2f), Chrome, Tilt);
+			Part(2, EShape::Cylindre, FVector(58.5f, 17.f, -17.f), FVector(3.6f, 3.6f, 10.f), Orange, Tilt);
+			Part(3, EShape::Cube, FVector(62.f, 17.f, -1.f), FVector(3.f, 5.6f, 5.6f), Gold, Tilt);
+		}
+		Third(EShape::Cube, FVector(4.f, 0.f, 2.f), FVector(3.f, 3.f, 20.f), Tier >= 3 ? Carbon : (Tier == 1 ? Yellow : Wood),
+			EShape::Cube, FVector(4.f, 0.f, 13.f), Tier == 2 ? FVector(14.f, 8.f, 8.f) : FVector(13.f, 4.5f, 4.5f), Tier == 2 ? Black : (Tier >= 3 ? Chrome : DarkGrey));
 		break;
+
 	default:
 		break;
 	}
-	TPTool->SetVisibility(CurrentTool != ELivreurTool::Mains);
+	if (CurrentTool != ELivreurTool::Tournevis || Tier >= 2)
+	{
+		TPTool->SetRelativeRotation(FRotator::ZeroRotator);
+		TPToolB->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+	const bool bHasTool = CurrentTool != ELivreurTool::Mains;
+	TPTool->SetVisibility(bHasTool);
+	TPToolB->SetVisibility(bHasTool);
 }
 
 // ---------------------------------------------------------------------------

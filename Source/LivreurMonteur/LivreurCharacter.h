@@ -121,7 +121,15 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UStaticMeshComponent> FPHandR;
 	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UStaticMeshComponent> FPToolA;
 	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UStaticMeshComponent> FPToolB;
+	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UStaticMeshComponent> FPToolC;
+	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UStaticMeshComponent> FPToolD;
 	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UStaticMeshComponent> TPTool;
+	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UStaticMeshComponent> TPToolB;
+
+	/** Palier d'amélioration des outils déjà appliqué aux formes des outils (-1 : pas encore). */
+	int32 AppliedToolTier = -1;
+	/** Pièces de l'outil en vue FPS réellement utilisées par la forme courante (bits 0 à 3). */
+	uint8 FPToolMask = 0x3;
 	UPROPERTY(VisibleAnywhere, Category = "Livreur") TObjectPtr<UTextRenderComponent> NameTag;
 	UPROPERTY(VisibleAnywhere, Category = "Livreur") FMannequinParts Body;
 

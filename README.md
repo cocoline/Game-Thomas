@@ -136,6 +136,22 @@ Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiqu
   - **Dépôt** : bonus de paie, chargement automatique des cartons à l'acceptation, recyclage mieux payé.
   Chaque palier demande un niveau minimum et coûte de l'argent de l'équipe.
 
+### Améliorations visibles
+Chaque palier change l'apparence en jeu (pour tous les joueurs) :
+- **Outils** : poignées ergonomiques et clé en T → visseuse électrique, jeu de clés pliant, maillet →
+  mallette de compétition (cutter à lame lumineuse, visseuse turbo, marteau titane).
+- **Camion** : pare-buffle chromé, rétroviseurs, enjoliveurs → livrée Turbo rouge, gyrophares, échappements,
+  jupes → livrée Prestige bleue, aileron, néons sous caisse.
+- **Dépôt** : chariot élévateur, allées balisées, banderole → quai automatique avec tapis roulant et bras robot
+  animés → toit solaire, enseigne Premium, drapeaux et plantes.
+
+### Une ville vivante
+Des habitants se promènent sur les trottoirs (certains avec leur chien qui aboie), d'autres se reposent sur
+les bancs. Voitures, camionnettes et le bus de la ligne 7 circulent, s'arrêtent devant vous et klaxonnent si
+vous bloquez la route. Bancs, jardinières, abribus, un square avec fontaine et des oiseaux complètent le décor.
+Chaque nouveau quartier débloqué arrive avec ses habitants et sa circulation. (Ces éléments sont décoratifs :
+ils ne bloquent pas le camion.)
+
 ### Confort
 - L'objet porté devient **semi-transparent** pour voir où le poser.
 - **Musiques et sons** générés par le jeu (outils, moteur, chocs, livraisons, montée de niveau…).
@@ -226,6 +242,7 @@ si vous les chargez par chemin dans le code.
 | `LivreurData` | Catalogue des meubles, clients, maisons, palettes, disposition du dépôt, routes, règles de progression et de difficulté |
 | `LivreurGPS` | Itinéraire sur le réseau routier (Dijkstra) et consignes de virage |
 | `LivreurAudio` | Sons et musiques synthétisés par code (`USoundWaveProcedural`), volumes |
+| `LivreurAmbience` | Piétons, chiens, circulation, bus et oiseaux (décor animé, simulé localement) |
 | `UpgradeStation` | Bornes d'achat des améliorations Outils / Camion / Dépôt |
 
 Limites connues : le code n'a pas été compilé ; l'équilibrage (prix, délais, vitesse du camion) est à ajuster
