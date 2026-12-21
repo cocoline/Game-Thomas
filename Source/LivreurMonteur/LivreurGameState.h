@@ -16,25 +16,26 @@ public:
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(Replicated) int32 Money = 0;
-	UPROPERTY(Replicated) float Reputation = 3.f;
-	UPROPERTY(Replicated) int32 Day = 1;
-	UPROPERTY(Replicated) int32 CompletedContracts = 0;
-	UPROPERTY(Replicated) TArray<FLivreurContract> Available;
-	UPROPERTY(Replicated) FLivreurContract Active;
-	UPROPERTY(Replicated) FLivreurSummary LastSummary;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 Money = 0;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") float Reputation = 3.f;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 Day = 1;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 CompletedContracts = 0;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") TArray<FLivreurContract> Available;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") FLivreurContract Active;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") FLivreurSummary LastSummary;
 	/** Commandes annoncées par des clients fidèles pour les jours suivants. */
-	UPROPERTY(Replicated) TArray<FLivreurPlannedOrder> Planned;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") TArray<FLivreurPlannedOrder> Planned;
 
 	/** Difficulté choisie par l'hôte. */
-	UPROPERTY(Replicated) ELivreurDifficulty Difficulty = ELivreurDifficulty::Normal;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") ELivreurDifficulty Difficulty = ELivreurDifficulty::Normal;
 	/** Niveau le plus élevé parmi les joueurs connectés : débloque meubles, quartiers et améliorations. */
-	UPROPERTY(Replicated) int32 TeamLevel = 1;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 TeamLevel = 1;
 	/** Nombre de quartiers construits (la ville s'agrandit avec le niveau). */
-	UPROPERTY(Replicated) int32 UnlockedDistricts = 1;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 UnlockedDistricts = 1;
 	/** Palier de chaque amélioration (0 à 3), indexé par EUpgradeKind. */
-	UPROPERTY(Replicated) TArray<int32> Upgrades;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") TArray<int32> Upgrades;
 
+	UFUNCTION(BlueprintPure, Category = "Meubl'Express|Ameliorations")
 	int32 GetUpgrade(EUpgradeKind Kind) const;
 
 	/** Message affiché chez tous les joueurs. */

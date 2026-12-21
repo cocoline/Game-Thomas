@@ -16,14 +16,6 @@
 
 namespace
 {
-	const float TruckMaxForwardSpeed = 2200.f;  // cm/s (~80 km/h)
-	const float TruckMaxReverseSpeed = 700.f;
-	const float TruckAcceleration = 850.f;
-	const float TruckBrakeDecel = 2400.f;
-	const float TruckCoastDecel = 380.f;
-	const float TruckHandbrakeDecel = 3200.f;
-	const float TruckMaxYawRate = 52.f;         // degrés/s
-	const float TruckImpactThreshold = 520.f;
 
 	// Grille de chargement : 3 rangées x 3 étages x 2 colonnes
 	const float TruckSlotRowX[3] = { 55.f, -80.f, -215.f };

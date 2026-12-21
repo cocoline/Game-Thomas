@@ -20,6 +20,7 @@
 #include "PlacementMarker.h"
 #include "Workbench.h"
 #include "LivreurAudio.h"
+#include "LivreurBlueprints.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 
@@ -42,6 +43,33 @@ ALivreurGameMode::ALivreurGameMode()
 	GameStateClass = ALivreurGameState::StaticClass();
 	HUDClass = ALivreurHUD::StaticClass();
 	bUseSeamlessTravel = false;
+}
+
+void ALivreurGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	// Blueprints : chaque classe C++ est remplacée par son Blueprint de /Game/Blueprints s'il existe
+	// (sauf si BP_ModeDeJeu a déjà choisi une autre classe).
+	auto Pick = [](UClass* Current, UClass* Native, const TCHAR* Name) -> UClass*
+	{
+		return (!Current || Current == Native) ? LivreurBlueprints::Resolve(Native, Name) : Current;
+	};
+	DefaultPawnClass = Pick(DefaultPawnClass, ALivreurCharacter::StaticClass(), TEXT("BP_Personnage"));
+	PlayerControllerClass = Pick(PlayerControllerClass, ALivreurPlayerController::StaticClass(), TEXT("BP_ControleurJoueur"));
+	PlayerStateClass = Pick(PlayerStateClass, ALivreurPlayerState::StaticClass(), TEXT("BP_EtatJoueur"));
+	GameStateClass = Pick(GameStateClass, ALivreurGameState::StaticClass(), TEXT("BP_EtatPartie"));
+	HUDClass = Pick(HUDClass, ALivreurHUD::StaticClass(), TEXT("BP_HUD"));
+	TruckClass = Pick(TruckClass, ADeliveryTruck::StaticClass(), TEXT("BP_Camion"));
+	DepotClass = Pick(DepotClass, ADepotActor::StaticClass(), TEXT("BP_Depot"));
+	OrderBoardClass = Pick(OrderBoardClass, AOrderBoard::StaticClass(), TEXT("BP_TableauCommandes"));
+	WorkbenchClass = Pick(WorkbenchClass, AWorkbench::StaticClass(), TEXT("BP_Etabli"));
+	DumpsterClass = Pick(DumpsterClass, ADumpster::StaticClass(), TEXT("BP_BenneTri"));
+	WorldBuilderClass = Pick(WorldBuilderClass, ALivreurWorldBuilder::StaticClass(), TEXT("BP_Ville"));
+	HouseClass = Pick(HouseClass, AClientHouse::StaticClass(), TEXT("BP_MaisonClient"));
+	CartonClass = Pick(CartonClass, ACartonActor::StaticClass(), TEXT("BP_Carton"));
+	FurnitureClass = Pick(FurnitureClass, AFurnitureActor::StaticClass(), TEXT("BP_Meuble"));
+	PackagingClass = Pick(PackagingClass, APackagingActor::StaticClass(), TEXT("BP_Emballages"));
+	MarkerClass = Pick(MarkerClass, APlacementMarker::StaticClass(), TEXT("BP_Emplacement"));
+	Super::InitGame(MapName, Options, ErrorMessage);
 }
 
 ALivreurGameState* ALivreurGameMode::GetLivreurGameState() const
@@ -70,14 +98,14 @@ void ALivreurGameMode::SpawnWorld()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	World->SpawnActor<ALivreurWorldBuilder>(ALivreurWorldBuilder::StaticClass(), FTransform::Identity, Params);
-	World->SpawnActor<ADepotActor>(ADepotActor::StaticClass(), FTransform(LivreurLayout::DepotCenter()), Params);
-	World->SpawnActor<AOrderBoard>(AOrderBoard::StaticClass(), LivreurLayout::BoardTransform(), Params);
+	World->SpawnActor<ALivreurWorldBuilder>(*WorldBuilderClass, FTransform::Identity, Params);
+	World->SpawnActor<ADepotActor>(*DepotClass, FTransform(LivreurLayout::DepotCenter()), Params);
+	World->SpawnActor<AOrderBoard>(*OrderBoardClass, LivreurLayout::BoardTransform(), Params);
 	// Bennes de tri : carton et plastique
 	for (EPackagingKind Kind : { EPackagingKind::Carton, EPackagingKind::Plastique })
 	{
 		const FTransform BinT = LivreurLayout::DumpsterTransform(Kind);
-		if (ADumpster* Bin = World->SpawnActorDeferred<ADumpster>(ADumpster::StaticClass(), BinT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		if (ADumpster* Bin = World->SpawnActorDeferred<ADumpster>(*DumpsterClass, BinT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
 			Bin->InitBin(Kind);
 			Bin->FinishSpawning(BinT);
@@ -85,13 +113,13 @@ void ALivreurGameMode::SpawnWorld()
 	}
 
 	// Etabli d'amélioration (outils, camion, dépôt)
-	World->SpawnActor<AWorkbench>(AWorkbench::StaticClass(), LivreurLayout::WorkbenchTransform(), Params);
+	World->SpawnActor<AWorkbench>(*WorkbenchClass, LivreurLayout::WorkbenchTransform(), Params);
 
 	// Maisons : seules celles des quartiers débloqués existent (la ville s'agrandit avec le niveau).
 	Houses.SetNum(LivreurData::GetHouses().Num());
 	UnlockDistricts(1, false);
 
-	Truck = World->SpawnActor<ADeliveryTruck>(ADeliveryTruck::StaticClass(), LivreurLayout::TruckParking(), Params);
+	Truck = World->SpawnActor<ADeliveryTruck>(*TruckClass, LivreurLayout::TruckParking(), Params);
 }
 
 void ALivreurGameMode::UnlockDistricts(int32 NewCount, bool bAnnounce)
@@ -107,7 +135,7 @@ void ALivreurGameMode::UnlockDistricts(int32 NewCount, bool bAnnounce)
 			continue;
 		}
 		const FTransform T(FRotator(0.f, Defs[i].Yaw, 0.f), Defs[i].Location);
-		AClientHouse* House = World->SpawnActorDeferred<AClientHouse>(AClientHouse::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		AClientHouse* House = World->SpawnActorDeferred<AClientHouse>(*HouseClass, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (House)
 		{
 			House->InitHouse(i);
@@ -151,6 +179,7 @@ void ALivreurGameMode::RecomputeTeamLevel(bool bAnnounce)
 	if (Best > Old)
 	{
 		GS->TeamLevel = Best;
+		BP_OnTeamLevelUp(Best);
 		// Les commandes proposées suivent le nouveau niveau (meubles, taille des commandes)
 		GS->Available.Reset();
 		RefillContracts();
@@ -250,12 +279,14 @@ bool ALivreurGameMode::BuyUpgrade(EUpgradeKind Kind, ALivreurCharacter* By)
 		return false;
 	}
 	GS->Money -= Cost;
+	BP_OnMoneyChanged(-Cost, GS->Money, FString::Printf(TEXT("Amélioration %s"), *LivreurProgress::UpgradeName(Kind)));
 	GS->Upgrades[K] = Next;
 	GS->ForceNetUpdate();
 	LivreurAudio::PlayAll(this, ELivreurSound::Upgrade, FVector::ZeroVector, true);
 	NotifyAll(FString::Printf(TEXT("Amélioration achetée par %s : %s niveau %d — %s"),
 		By ? *By->GetDisplayName() : TEXT("l'équipe"), *LivreurProgress::UpgradeName(Kind), Next, *LivreurProgress::TierDescription(Kind, Next)), ColGood);
 	SaveCareer();
+	BP_OnUpgradeBought(Kind, Next);
 	return true;
 }
 
@@ -319,6 +350,7 @@ void ALivreurGameMode::AddMoney(int32 Amount, const FString& Reason)
 		GS->Money += Amount;
 		NotifyAll(FString::Printf(TEXT("%s : %s%d €"), *Reason, Amount >= 0 ? TEXT("+") : TEXT(""), Amount), ColGood);
 		SaveCareer();
+		BP_OnMoneyChanged(Amount, GS->Money, Reason);
 	}
 }
 
@@ -434,6 +466,11 @@ FLivreurContract ALivreurGameMode::GenerateContract(int32 ForcedClient)
 	C.Reward = FMath::RoundToInt((Price * (1.f + 0.25f * LivreurData::CountDemands(C.Demands)) + 30.f) * LivreurProgress::DifficultyRewardFactor(Difficulty));
 	// Les clients fidèles paient un peu mieux (+5 % par commande précédente, 25 % max)
 	C.Reward = FMath::RoundToInt(C.Reward * (1.f + 0.05f * FMath::Min(C.OrderNumber - 1, 5)));
+	C.Reward = FMath::Max(0, FMath::RoundToInt(C.Reward * PayMultiplier));
+	if (C.TimeLimit > 0.f)
+	{
+		C.TimeLimit = FMath::Max(30.f, FMath::RoundToFloat(C.TimeLimit * TimeLimitMultiplier / 15.f) * 15.f);
+	}
 	return C;
 }
 
@@ -583,7 +620,7 @@ bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
 		if (!Def) { continue; }
 
 		const FTransform MarkerT = House->GetSlotTransform(Item, *Def);
-		if (APlacementMarker* Marker = World->SpawnActorDeferred<APlacementMarker>(APlacementMarker::StaticClass(), MarkerT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		if (APlacementMarker* Marker = World->SpawnActorDeferred<APlacementMarker>(*MarkerClass, MarkerT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
 			Marker->InitMarker(C.Id, Def->Id, C.Has(LivreurDemand::Maniaque));
 			Marker->FinishSpawning(MarkerT);
@@ -592,7 +629,7 @@ bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
 		for (int32 Carton = 0; Carton < Def->NumCartons; ++Carton)
 		{
 			const FTransform CartonT(FRotator(0.f, 0.f, 0.f), LivreurLayout::CartonSpawnLocation(CartonSlot++));
-			if (ACartonActor* Box = World->SpawnActorDeferred<ACartonActor>(ACartonActor::StaticClass(), CartonT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+			if (ACartonActor* Box = World->SpawnActorDeferred<ACartonActor>(*CartonClass, CartonT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 			{
 				Box->InitCarton(C.Id, Def->Id, Item, Carton, Def->NumCartons);
 				Box->FinishSpawning(CartonT);
@@ -625,6 +662,7 @@ bool ALivreurGameMode::AcceptContract(int32 Index, ALivreurCharacter* By)
 		NotifyAll(FString::Printf(TEXT("Client exigeant — %s"), *LivreurData::DescribeDemands(C.Demands)), ColWarn);
 		ClientSays(Client->Complaint);
 	}
+	BP_OnContractAccepted(C, By);
 	return true;
 }
 
@@ -768,7 +806,7 @@ void ALivreurGameMode::UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By)
 	if (!Kit)
 	{
 		const FTransform KitT(FRotator(0.f, T.Rotator().Yaw, 0.f), T.GetLocation());
-		Kit = GetWorld()->SpawnActorDeferred<AFurnitureActor>(AFurnitureActor::StaticClass(), KitT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		Kit = GetWorld()->SpawnActorDeferred<AFurnitureActor>(*FurnitureClass, KitT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (Kit)
 		{
 			Kit->InitFurniture(Carton->ContractId, Def->Id, Carton->GetItemIndex(), Def->NumCartons);
@@ -787,7 +825,7 @@ void ALivreurGameMode::UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By)
 		const float Side = PackKind == EPackagingKind::Carton ? 90.f : -90.f;
 		const FVector PackLoc = T.GetLocation() + FRotator(0.f, T.Rotator().Yaw + 90.f, 0.f).Vector() * Side;
 		const FTransform PackT(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), PackLoc);
-		if (APackagingActor* Pack = GetWorld()->SpawnActorDeferred<APackagingActor>(APackagingActor::StaticClass(), PackT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		if (APackagingActor* Pack = GetWorld()->SpawnActorDeferred<APackagingActor>(*PackagingClass, PackT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
 			Pack->InitPackaging(PackKind);
 			Pack->ContractId = Carton->ContractId;
@@ -800,6 +838,7 @@ void ALivreurGameMode::UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By)
 	{
 		By->NotifyOwner(TEXT("Aïe... ce carton a bien souffert pendant le trajet."), ColWarn);
 	}
+	BP_OnCartonUnboxed(Carton, By);
 	Carton->Destroy();
 
 	if (Kit && By)
@@ -823,6 +862,7 @@ void ALivreurGameMode::OnAssemblyStep(AFurnitureActor* Furniture, ALivreurCharac
 	{
 		return;
 	}
+	BP_OnAssemblyStep(Furniture, By, bCorrect);
 	if (bCorrect)
 	{
 		if (PS) { ++PS->StepsBuilt; }
@@ -906,6 +946,7 @@ void ALivreurGameMode::OnFurnitureDropped(AFurnitureActor* Furniture, ALivreurCh
 
 void ALivreurGameMode::OnTruckImpact(float Damage, int32 CartonsHit)
 {
+	BP_OnTruckImpact(Damage, CartonsHit);
 	ALivreurGameState* GS = GetLivreurGameState();
 	if (CartonsHit > 0)
 	{
@@ -1113,10 +1154,11 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 		if (const FFurnitureDef* Def = LivreurData::FindFurniture(Id)) { PartTotal += Def->Parts.Num(); }
 	}
 	const int32 XPGain = FMath::RoundToInt((30.f + 12.f * C.Items.Num() + 2.f * PartTotal + 8.f * LivreurData::CountDemands(C.Demands))
-		* (0.3f + 0.7f * Stars / 5.f) * LivreurProgress::DifficultyXPFactor(GS->Difficulty));
+		* (0.3f + 0.7f * Stars / 5.f) * LivreurProgress::DifficultyXPFactor(GS->Difficulty) * XPMultiplier);
 	Lines.Add(FString::Printf(TEXT("Expérience : +%d XP pour chaque livreur"), XPGain));
 
 	GS->Money += Pay + Tip;
+	BP_OnMoneyChanged(Pay + Tip, GS->Money, FString::Printf(TEXT("Livraison %s"), Client ? *Client->Name : TEXT("")));
 	GS->Reputation = FMath::Clamp(FMath::Lerp(GS->Reputation, Stars, 0.25f), 0.f, 5.f);
 	GS->CompletedContracts++;
 	GS->Day = 1 + GS->CompletedContracts / 3;
@@ -1155,6 +1197,7 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 	Summary.Lines = Lines;
 	Summary.Quote = Client ? (Stars >= 3.5f ? Client->HappyQuote : Client->AngryQuote) : FString();
 	GS->LastSummary = Summary;
+	BP_OnContractCompleted(Summary);
 
 	for (APlayerState* PS : GS->PlayerArray)
 	{
@@ -1195,6 +1238,10 @@ void ALivreurGameMode::LoadCareer()
 	if (GS && GI)
 	{
 		GI->LoadCareer(GS->Money, GS->Reputation, GS->CompletedContracts);
+		if (GS->CompletedContracts == 0 && GS->Money == 0)
+		{
+			GS->Money = StartingMoney; // nouvelle carrière : argent de départ réglable dans BP_ModeDeJeu
+		}
 		GS->Day = 1 + GS->CompletedContracts / 3;
 		GS->Upgrades = GI->LoadUpgrades();
 		GI->LoadClientHistory(ClientHomes, ClientOrders, GS->Planned);

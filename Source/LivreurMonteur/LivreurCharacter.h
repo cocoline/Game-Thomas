@@ -158,9 +158,18 @@ protected:
 	FVector PendingSnapLocation = FVector::ZeroVector;
 	FRotator PendingSnapRotation = FRotator::ZeroRotator;
 
-	static constexpr float WalkSpeed = 430.f;
-	static constexpr float SprintSpeed = 700.f;
-	static constexpr float InteractRange = 360.f;
+public:
+	/** Vitesse de marche (cm/s) — réglable dans BP_Personnage. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Reglages")
+	float WalkSpeed = 430.f;
+	/** Vitesse de course (cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Reglages")
+	float SprintSpeed = 700.f;
+	/** Distance d'interaction (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Reglages")
+	float InteractRange = 360.f;
+
+private:
 	static constexpr float StickYawRate = 170.f;   // degrés/s au stick droit
 	static constexpr float StickPitchRate = 110.f;
 };

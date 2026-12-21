@@ -42,7 +42,35 @@ public:
 	// ---- Conduite (conducteur local) ----
 	void SetDriverInput(float InThrottle, float InSteer);
 	void SetHandbrake(bool bOn);
+	UFUNCTION(BlueprintPure, Category = "Meubl'Express|Camion")
 	float GetSpeedKmh() const;
+
+	// ---- Réglages de conduite (modifiables dans BP_Camion) ----
+	/** Vitesse max en marche avant (cm/s, ~80 km/h). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckMaxForwardSpeed = 2200.f;
+	/** Vitesse max en marche arrière (cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckMaxReverseSpeed = 700.f;
+	/** Accélération (cm/s²). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckAcceleration = 850.f;
+	/** Freinage (cm/s²). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckBrakeDecel = 2400.f;
+	/** Ralentissement sans gaz (cm/s²). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckCoastDecel = 380.f;
+	/** Frein à main (cm/s²). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckHandbrakeDecel = 3200.f;
+	/** Vitesse de braquage (degrés/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckMaxYawRate = 52.f;
+	/** Vitesse de choc à partir de laquelle les cartons sont abîmés (cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Livreur|Conduite")
+	float TruckImpactThreshold = 520.f;
+
 
 	// ---- Chargement ----
 	static constexpr int32 NumSlots = 18;

@@ -172,16 +172,16 @@ struct FLivreurContract
 {
 	GENERATED_BODY()
 
-	UPROPERTY() int32 Id = 0;
-	UPROPERTY() int32 ClientIndex = 0;
-	UPROPERTY() int32 HouseIndex = 0;
-	UPROPERTY() TArray<FName> Items;
-	UPROPERTY() int32 Demands = 0;
-	UPROPERTY() float TimeLimit = 300.f;
-	UPROPERTY() float StartServerTime = 0.f;
-	UPROPERTY() int32 Reward = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 Id = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 ClientIndex = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 HouseIndex = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") TArray<FName> Items;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 Demands = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") float TimeLimit = 300.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") float StartServerTime = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 Reward = 0;
 	/** N-ième commande de ce client (2 et plus = client fidèle). */
-	UPROPERTY() int32 OrderNumber = 1;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 OrderNumber = 1;
 
 	bool IsValid() const { return Id > 0; }
 	bool Has(int32 Demand) const { return (Demands & Demand) != 0; }
@@ -193,9 +193,9 @@ struct FLivreurPlannedOrder
 {
 	GENERATED_BODY()
 
-	UPROPERTY() int32 ClientIndex = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 ClientIndex = 0;
 	/** Jour à partir duquel la commande arrive sur le tableau. */
-	UPROPERTY() int32 Day = 1;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 Day = 1;
 };
 
 /** Bilan affiché à tous les joueurs quand un client signe le bon de livraison. */
@@ -204,12 +204,12 @@ struct FLivreurSummary
 {
 	GENERATED_BODY()
 
-	UPROPERTY() int32 Serial = 0;
-	UPROPERTY() FString ClientName;
-	UPROPERTY() float Stars = 0.f;
-	UPROPERTY() int32 Pay = 0;
-	UPROPERTY() int32 Tip = 0;
-	UPROPERTY() float Elapsed = 0.f;
-	UPROPERTY() TArray<FString> Lines;
-	UPROPERTY() FString Quote;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 Serial = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") FString ClientName;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") float Stars = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 Pay = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") int32 Tip = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") float Elapsed = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") TArray<FString> Lines;
+	UPROPERTY(BlueprintReadOnly, Category = "Livreur") FString Quote;
 };

@@ -10,12 +10,12 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Engine/LocalPlayer.h"
+#include "LivreurBlueprints.h"
 #include "GameFramework/PlayerController.h"
 
 namespace
 {
 	const TCHAR* ProfileSlot = TEXT("LivreurProfil");
-	const TCHAR* GameModeOption = TEXT("game=/Script/LivreurMonteur.LivreurGameMode");
 	const TCHAR* MenuModeOption = TEXT("game=/Script/LivreurMonteur.LivreurMenuGameMode");
 	const FName ServerNameKey(TEXT("LIVREUR_SERVER_NAME"));
 	const FName HostNameKey(TEXT("LIVREUR_HOST_NAME"));
@@ -226,13 +226,13 @@ void ULivreurGameInstance::StartSolo()
 {
 	LastError.Empty();
 	DestroySessionIfAny();
-	UGameplayStatics::OpenLevel(GetWorld(), FName(*GetGameMapPath()), true, GameModeOption);
+	UGameplayStatics::OpenLevel(GetWorld(), FName(*GetGameMapPath()), true, LivreurBlueprints::GameModeOption());
 }
 
 void ULivreurGameInstance::TravelToHostedMap()
 {
 	StatusMessage = TEXT("Chargement de la partie...");
-	UGameplayStatics::OpenLevel(GetWorld(), FName(*GetGameMapPath()), true, FString(TEXT("listen?")) + GameModeOption);
+	UGameplayStatics::OpenLevel(GetWorld(), FName(*GetGameMapPath()), true, FString(TEXT("listen?")) + LivreurBlueprints::GameModeOption());
 }
 
 void ULivreurGameInstance::HostGame(const FString& ServerName, int32 MaxPlayers)

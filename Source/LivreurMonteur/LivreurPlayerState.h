@@ -17,13 +17,13 @@ public:
 	void SetAppearance(const FLivreurAppearance& InAppearance);
 	const FLivreurAppearance& GetAppearance() const { return Appearance; }
 
-	UPROPERTY(Replicated) int32 Deliveries = 0;
-	UPROPERTY(Replicated) int32 StepsBuilt = 0;
-	UPROPERTY(Replicated) int32 Mistakes = 0;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 Deliveries = 0;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 StepsBuilt = 0;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 Mistakes = 0;
 
 	/** Niveau et expérience du personnage (sauvegardés sur la machine du joueur). */
-	UPROPERTY(Replicated) int32 Level = 1;
-	UPROPERTY(Replicated) int32 XP = 0;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 Level = 1;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Livreur") int32 XP = 0;
 	bool bProgressReceived = false;
 
 	/** Serveur : ajoute de l'expérience, gère les passages de niveau. Retourne le nombre de niveaux gagnés. */

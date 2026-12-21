@@ -239,7 +239,52 @@ si vous les chargez par chemin dans le code.
 
 ---
 
-## 7. Architecture du code (`Source/LivreurMonteur`)
+## 7. Modifier le jeu en Blueprints
+
+Le cœur du jeu est en C++, mais tout est ouvert aux Blueprints : tu peux régler, décorer et
+ajouter des comportements sans toucher au code.
+
+### Créer les Blueprints (une seule fois)
+1. Ouvre le projet dans l'éditeur (les plugins *Python Editor Script Plugin* et
+   *Editor Scripting Utilities* sont activés par le `.uproject`).
+2. Menu **Outils → Exécuter un script Python…** (*Tools → Execute Python Script…*), choisis
+   `Scripts/CreerBlueprints.py`.
+3. Le dossier `Content/Blueprints` contient alors un Blueprint par classe du jeu. Le jeu les utilise
+   automatiquement au lancement. Supprime un Blueprint pour revenir à la version C++.
+
+Le script ne remplace jamais un Blueprint qui existe déjà, tu peux le relancer sans risque.
+
+| Blueprint | Remplace | Exemples de choses à modifier |
+|---|---|---|
+| `BP_ModeDeJeu` | `LivreurGameMode` | Multiplicateurs de paie / XP / délais, argent de départ, classes utilisées, événements |
+| `BP_EtatPartie` / `BP_EtatJoueur` | `LivreurGameState` / `LivreurPlayerState` | Lire l'argent, la réputation, le niveau, l'XP… |
+| `BP_ControleurJoueur` / `BP_HUD` | Contrôleur / HUD | Ajouter un widget UMG, des touches |
+| `BP_Personnage` | `LivreurCharacter` | Vitesse de marche / course, distance d'interaction |
+| `BP_Camion` | `DeliveryTruck` | Vitesse max, accélération, freinage, braquage, seuil de choc |
+| `BP_Depot`, `BP_TableauCommandes`, `BP_Etabli`, `BP_BenneTri` | Lieux du dépôt | Ajouter des décors, des sons, des lumières |
+| `BP_Ville`, `BP_MaisonClient` | Décor et maisons | Ajouter des objets (assets Fab) |
+| `BP_Carton`, `BP_Meuble`, `BP_Emballages`, `BP_Emplacement` | Objets de jeu | Effets, sons, décorations |
+
+### Événements disponibles dans `BP_ModeDeJeu`
+(clic droit dans le graphe → *Add Event*) : `BP_OnContractAccepted`, `BP_OnCartonUnboxed`,
+`BP_OnAssemblyStep`, `BP_OnContractCompleted`, `BP_OnMoneyChanged`, `BP_OnUpgradeBought`,
+`BP_OnTeamLevelUp`, `BP_OnTruckImpact`. Ils s'exécutent sur le serveur (l'hôte).
+
+Fonctions appelables : `Add Money`, `Notify All`, `Client Says`, `Abandon Contract`, `Reset Truck`,
+`Buy Upgrade`, `Get Active House`, `Get Truck`.
+
+### Bibliothèque « Meubl'Express »
+Dans n'importe quel Blueprint, cherche la catégorie **Meubl'Express** :
+- **Formes** : `Add Shape` (ajoute une forme low poly colorée à un acteur), `Set Shape Color`, `Color From RGB` ;
+- **Sons** : `Play Game Sound`, `Play Game Sound For All` ;
+- **Partie** : `Add Team Money`, `Notify All Players`, `Get Team Money`, `Get Team Level`, `Get Upgrade Tier` ;
+- **Données** : `Format Money`, noms des meubles, des clients, des outils et des améliorations.
+
+Les Blueprints de `Content/Blueprints` sont inclus automatiquement à l'empaquetage.
+
+---
+
+## 8. Architecture du code (`Source/LivreurMonteur`)
 
 | Fichier | Rôle |
 |---|---|
@@ -258,6 +303,7 @@ si vous les chargez par chemin dans le code.
 | `LivreurAudio` | Sons et musiques synthétisés par code (`USoundWaveProcedural`), volumes |
 | `LivreurAmbience` | Piétons, chiens, circulation, bus et oiseaux (décor animé, simulé localement) |
 | `Workbench` | Etabli d'atelier : achat des améliorations Outils / Camion / Dépôt (3 postes) |
+| `LivreurBlueprints` | Détection des Blueprints de `Content/Blueprints` + bibliothèque de fonctions Blueprint « Meubl'Express » |
 
 Limites connues : le code n'a pas été compilé ; l'équilibrage (prix, délais, vitesse du camion) est à ajuster
 en jouant ; les graphismes sont volontairement simples tant qu'aucun pack Fab n'est intégré.
