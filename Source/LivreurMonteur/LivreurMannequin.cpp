@@ -6,7 +6,8 @@
 
 void FMannequinParts::ForEachMesh(TFunctionRef<void(UStaticMeshComponent*)> Fn) const
 {
-	UStaticMeshComponent* All[] = { LegL, LegR, ShoeL, ShoeR, Torso, Belt, Logo, ArmL, ArmR, HandL, HandR, Head, EyeL, EyeR, HatMain, HatExtra, Accessory };
+	UStaticMeshComponent* All[] = { LegL, LegR, ShoeL, ShoeR, Torso, Belt, Logo, ArmL, ArmR, HandL, HandR, Head, EyeL, EyeR, HatMain, HatExtra, Accessory,
+		HairMain, HairBack, HairExtra, BrowL, BrowR, Mouth };
 	for (UStaticMeshComponent* C : All)
 	{
 		if (C)
@@ -73,6 +74,12 @@ void LivreurMannequin::Create(AActor* Owner, USceneComponent* Parent, FMannequin
 	P.HatMain = Mesh(TEXT("HatMain"), P.Root, EShape::Cylindre, FVector(0.f, 0.f, MqHeadZ + 18.f), FVector(32.f, 32.f, 10.f));
 	P.HatExtra = Mesh(TEXT("HatExtra"), P.Root, EShape::Cube, FVector(18.f, 0.f, MqHeadZ + 14.f), FVector(18.f, 22.f, 2.f));
 	P.Accessory = Mesh(TEXT("Accessory"), P.Root, EShape::Cube, FVector(15.f, 0.f, MqHeadZ + 4.f), FVector(3.f, 26.f, 6.f));
+	P.HairMain = Mesh(TEXT("HairMain"), P.Root, EShape::Sphere, FVector(-1.f, 0.f, MqHeadZ + 7.f), FVector(32.f, 32.f, 20.f));
+	P.HairBack = Mesh(TEXT("HairBack"), P.Root, EShape::Cube, FVector(-12.f, 0.f, MqHeadZ - 6.f), FVector(12.f, 30.f, 26.f));
+	P.HairExtra = Mesh(TEXT("HairExtra"), P.Root, EShape::Sphere, FVector(-12.f, 0.f, MqHeadZ + 12.f), FVector(16.f, 16.f, 16.f));
+	P.BrowL = Mesh(TEXT("BrowL"), P.Root, EShape::Cube, FVector(13.5f, -6.f, MqHeadZ + 8.f), FVector(2.f, 8.f, 2.f));
+	P.BrowR = Mesh(TEXT("BrowR"), P.Root, EShape::Cube, FVector(13.5f, 6.f, MqHeadZ + 8.f), FVector(2.f, 8.f, 2.f));
+	P.Mouth = Mesh(TEXT("Mouth"), P.Root, EShape::Cube, FVector(14.f, 0.f, MqHeadZ - 7.f), FVector(2.f, 9.f, 2.f));
 }
 
 void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
@@ -86,11 +93,29 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 	const FLinearColor Brown = LivreurData::SRGB(80, 50, 30);
 
 	// Silhouette
+	const bool bFemme = A.Gender == 1;
 	float TorsoY = 46.f, TorsoX = 26.f;
 	if (A.BodyType == 0) { TorsoY = 38.f; TorsoX = 22.f; }
 	else if (A.BodyType == 2) { TorsoY = 56.f; TorsoX = 36.f; }
+	if (bFemme)
+	{
+		// Epaules plus étroites, taille marquée, hanches un peu plus larges
+		TorsoY -= 6.f;
+		TorsoX -= 2.f;
+	}
 	ConfigureShape(P.Torso, EShape::Cube, FVector(0.f, 0.f, 120.f), FVector(TorsoX, TorsoY, 60.f));
-	ConfigureShape(P.Belt, EShape::Cube, FVector(0.f, 0.f, 92.f), FVector(TorsoX + 2.f, TorsoY + 2.f, 6.f));
+	const float BeltY = bFemme ? TorsoY + 8.f : TorsoY + 2.f;
+	ConfigureShape(P.Belt, EShape::Cube, FVector(0.f, 0.f, 92.f), FVector(TorsoX + 2.f, BeltY, bFemme ? 10.f : 6.f));
+	const float HipY = bFemme ? 13.f : 12.f;
+	P.HipL->SetRelativeLocation(FVector(0.f, -HipY, MqHipZ));
+	P.HipR->SetRelativeLocation(FVector(0.f, HipY, MqHipZ));
+	const FVector LegSize = bFemme ? FVector(16.f, 15.f, 86.f) : FVector(18.f, 17.f, 86.f);
+	ConfigureShape(P.LegL, EShape::Cube, FVector(0.f, 0.f, -43.f), LegSize);
+	ConfigureShape(P.LegR, EShape::Cube, FVector(0.f, 0.f, -43.f), LegSize);
+	const FVector ArmSize = bFemme ? FVector(11.f, 11.f, 56.f) : FVector(13.f, 13.f, 58.f);
+	ConfigureShape(P.ArmL, EShape::Cube, FVector(0.f, 0.f, -ArmSize.Z * 0.5f), ArmSize);
+	ConfigureShape(P.ArmR, EShape::Cube, FVector(0.f, 0.f, -ArmSize.Z * 0.5f), ArmSize);
+	ConfigureShape(P.Head, EShape::Sphere, FVector(0.f, 0.f, MqHeadZ), bFemme ? FVector(28.f, 28.f, 31.f) : FVector(30.f, 30.f, 32.f));
 	ConfigureShape(P.Logo, EShape::Cube, FVector(TorsoX * 0.5f + 0.5f, TorsoY * 0.2f, 132.f), FVector(1.f, 12.f, 8.f));
 	P.ShoulderL->SetRelativeLocation(FVector(0.f, -(TorsoY * 0.5f + 7.f), MqShoulderZ));
 	P.ShoulderR->SetRelativeLocation(FVector(0.f, (TorsoY * 0.5f + 7.f), MqShoulderZ));
@@ -107,8 +132,73 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 	SetColor(P.Head, A.SkinColor);
 	SetColor(P.HandL, A.SkinColor);
 	SetColor(P.HandR, A.SkinColor);
-	SetColor(P.EyeL, Dark);
-	SetColor(P.EyeR, Dark);
+	// Visage : yeux, sourcils (couleur des cheveux), bouche
+	const float EyeSize = bFemme ? 6.f : 5.f;
+	ConfigureShape(P.EyeL, EShape::Sphere, FVector(13.f, -6.f, MqHeadZ + 3.f), FVector(EyeSize));
+	ConfigureShape(P.EyeR, EShape::Sphere, FVector(13.f, 6.f, MqHeadZ + 3.f), FVector(EyeSize));
+	SetColor(P.EyeL, A.EyeColor);
+	SetColor(P.EyeR, A.EyeColor);
+	const FVector BrowSize = bFemme ? FVector(2.f, 8.f, 1.2f) : FVector(2.f, 9.f, 2.4f);
+	const float BrowZ = MqHeadZ + (bFemme ? 9.f : 8.f);
+	ConfigureShape(P.BrowL, EShape::Cube, FVector(13.f, -6.f, BrowZ), BrowSize, FRotator(0.f, 0.f, bFemme ? -8.f : 0.f));
+	ConfigureShape(P.BrowR, EShape::Cube, FVector(13.f, 6.f, BrowZ), BrowSize, FRotator(0.f, 0.f, bFemme ? 8.f : 0.f));
+	SetColor(P.BrowL, A.HairColor * 0.8f);
+	SetColor(P.BrowR, A.HairColor * 0.8f);
+	ConfigureShape(P.Mouth, EShape::Cube, FVector(13.5f, 0.f, MqHeadZ - 7.f), bFemme ? FVector(2.f, 9.f, 3.f) : FVector(2.f, 9.f, 2.f));
+	SetColor(P.Mouth, bFemme ? LivreurData::SRGB(190, 60, 80) : LivreurData::SRGB(120, 50, 45));
+
+	// Cheveux
+	{
+		const float HZ = MqHeadZ;
+		bool bMain = true, bBack = false, bExtra = false;
+		switch (A.HairStyle)
+		{
+		case 0: // Rasé
+			bMain = false;
+			break;
+		case 1: // Court
+			ConfigureShape(P.HairMain, EShape::Sphere, FVector(-1.5f, 0.f, HZ + 6.f), FVector(32.f, 32.f, 22.f));
+			break;
+		case 2: // Mi-long
+			ConfigureShape(P.HairMain, EShape::Sphere, FVector(-1.5f, 0.f, HZ + 6.f), FVector(33.f, 33.f, 23.f));
+			ConfigureShape(P.HairBack, EShape::Cube, FVector(-9.f, 0.f, HZ - 6.f), FVector(16.f, 32.f, 26.f));
+			bBack = true;
+			break;
+		case 3: // Long
+			ConfigureShape(P.HairMain, EShape::Sphere, FVector(-1.5f, 0.f, HZ + 6.f), FVector(33.f, 33.f, 23.f));
+			ConfigureShape(P.HairBack, EShape::Cube, FVector(-10.f, 0.f, HZ - 18.f), FVector(14.f, 34.f, 52.f));
+			bBack = true;
+			break;
+		case 4: // Queue de cheval
+			ConfigureShape(P.HairMain, EShape::Sphere, FVector(-1.5f, 0.f, HZ + 6.f), FVector(32.f, 32.f, 22.f));
+			ConfigureShape(P.HairExtra, EShape::Cone, FVector(-21.f, 0.f, HZ - 6.f), FVector(13.f, 13.f, 36.f), FRotator(0.f, 0.f, 180.f));
+			ConfigureShape(P.HairBack, EShape::Sphere, FVector(-16.f, 0.f, HZ + 8.f), FVector(10.f, 10.f, 10.f));
+			bBack = bExtra = true;
+			break;
+		case 5: // Chignon
+			ConfigureShape(P.HairMain, EShape::Sphere, FVector(-1.5f, 0.f, HZ + 6.f), FVector(32.f, 32.f, 22.f));
+			ConfigureShape(P.HairExtra, EShape::Sphere, FVector(-11.f, 0.f, HZ + 16.f), FVector(17.f, 17.f, 15.f));
+			bExtra = true;
+			break;
+		case 6: // Bouclé
+			ConfigureShape(P.HairMain, EShape::Sphere, FVector(-3.f, 0.f, HZ + 8.f), FVector(40.f, 40.f, 34.f));
+			break;
+		case 7: // Crête
+			ConfigureShape(P.HairMain, EShape::Cube, FVector(-2.f, 0.f, HZ + 17.f), FVector(30.f, 5.f, 14.f));
+			break;
+		default:
+			bMain = false;
+			break;
+		}
+		// Sous un couvre-chef, seuls les cheveux qui dépassent derrière restent visibles
+		const bool bHat = A.HatType != 0;
+		P.HairMain->SetVisibility(bMain && !(bHat && A.HairStyle != 6));
+		P.HairBack->SetVisibility(bBack);
+		P.HairExtra->SetVisibility(bExtra && !(bHat && A.HairStyle == 5));
+		SetColor(P.HairMain, A.HairColor);
+		SetColor(P.HairBack, A.HairColor);
+		SetColor(P.HairExtra, A.HairColor);
+	}
 
 	// Chapeau
 	const float H = MqHeadZ;
@@ -153,12 +243,12 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 		SetColor(P.Accessory, Dark);
 		break;
 	case 2: // Moustache
-		ConfigureShape(P.Accessory, EShape::Cube, FVector(14.5f, 0.f, H - 6.f), FVector(3.f, 16.f, 4.f));
-		SetColor(P.Accessory, Brown);
+		ConfigureShape(P.Accessory, EShape::Cube, FVector(14.5f, 0.f, H - 4.f), FVector(3.f, 16.f, 4.f));
+		SetColor(P.Accessory, A.HairStyle == 0 ? Brown : A.HairColor);
 		break;
 	case 3: // Barbe
 		ConfigureShape(P.Accessory, EShape::Sphere, FVector(7.f, 0.f, H - 10.f), FVector(22.f, 27.f, 18.f));
-		SetColor(P.Accessory, Brown);
+		SetColor(P.Accessory, A.HairStyle == 0 ? Brown : A.HairColor);
 		break;
 	case 4: // Nez de clown
 		ConfigureShape(P.Accessory, EShape::Sphere, FVector(16.f, 0.f, H - 1.f), FVector(8.f, 8.f, 8.f));

@@ -339,7 +339,7 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeMainPage()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			MakeButton(TEXT("Personnaliser mon livreur"), [this]()
+			MakeButton(TEXT("Personnaliser mon personnage"), [this]()
 			{
 				if (ULivreurGameInstance* GI = GetGI())
 				{
@@ -533,7 +533,7 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeCustomizePage()
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 8.f))
 			[
-				MakeLabel(TEXT("PERSONNALISER MON LIVREUR"), 20, true)
+				MakeLabel(TEXT("PERSONNALISER MON PERSONNAGE"), 20, true)
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
@@ -550,9 +550,36 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeCustomizePage()
 					.OnTextChanged_Lambda([this](const FText& NewText) { Edit.Name = NewText.ToString().Left(20); })
 				]
 			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f, 0.f, 2.f))
+			[
+				MakeCycler(TEXT("Genre"),
+					[this]() { return GenderName(Edit.Gender); },
+					[this](int32 Dir)
+					{
+						Edit.Gender = (uint8)((Edit.Gender + Dir + NumGenders()) % NumGenders());
+						// Le nom par défaut suit le genre choisi
+						if (Edit.Name == TEXT("Livreur") && Edit.Gender == 1) { Edit.Name = TEXT("Livreuse"); }
+						else if (Edit.Name == TEXT("Livreuse") && Edit.Gender == 0) { Edit.Name = TEXT("Livreur"); }
+						if (NameBox.IsValid()) { NameBox->SetText(FText::FromString(Edit.Name)); }
+					})
+			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
 			[
 				MakeColorRow(TEXT("Peau"), SkinPalette(), [this](const FLinearColor& C) { Edit.SkinColor = C; })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f))
+			[
+				MakeCycler(TEXT("Coiffure"),
+					[this]() { return HairName(Edit.HairStyle); },
+					[this](int32 Dir) { const int32 N = NumHairStyles(); Edit.HairStyle = (uint8)((Edit.HairStyle + Dir + N) % N); })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+			[
+				MakeColorRow(TEXT("Cheveux"), HairPalette(), [this](const FLinearColor& C) { Edit.HairColor = C; })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+			[
+				MakeColorRow(TEXT("Yeux"), EyePalette(), [this](const FLinearColor& C) { Edit.EyeColor = C; })
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
 			[
@@ -590,8 +617,17 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeCustomizePage()
 				{
 					FRandomStream Stream(FPlatformTime::Cycles());
 					const FString KeepName = Edit.Name;
+					const uint8 KeepGender = Edit.Gender;
 					Edit = MakeRandomAppearance(Stream);
 					Edit.Name = KeepName;
+					if (Edit.Gender != KeepGender)
+					{
+						// On garde le genre choisi ; coiffure retirée au sort parmi les plus courantes
+						Edit.Gender = KeepGender;
+						static const uint8 HairMan[] = { 0, 1, 1, 6, 7, 2 };
+						static const uint8 HairWoman[] = { 3, 4, 5, 2, 6, 3 };
+						Edit.HairStyle = KeepGender == 1 ? HairWoman[Stream.RandRange(0, 5)] : HairMan[Stream.RandRange(0, 5)];
+					}
 					ApplyPreview();
 				}, false)
 			]
@@ -636,7 +672,10 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		"LES CLIENTS EXIGEANTS\n"
 		"Ponctuel : respectez le délai.   Soigneux : pas de choc en camion.\n"
 		"Perfectionniste : aucune erreur d'outil.   Maniaque : pas d'aimantation, placez précisément le meuble.\n"
-		"Propre : rapportez les emballages au camion ou à la benne de recyclage du dépôt.\n\n"
+		"Propre : ne laissez aucun emballage chez le client (rangez-les dans le camion).\n\n"
+		"TRI DES EMBALLAGES\n"
+		"Chaque carton ouvert laisse un tas de CARTON et un tas de PLASTIQUE. Au dépôt, jetez-les dans la bonne\n"
+		"benne : bleue = carton, jaune = plastique. Bon tri : prime ; erreur de tri : amende du même montant.\n\n"
 		"CLIENTS FIDÈLES\n"
 		"Chaque client habite toujours à la même adresse. Satisfait, il peut repasser commande le jour même\n"
 		"ou un jour suivant (liste « Prochaines commandes » sous le tableau). Les clients fidèles paient un peu plus.\n\n"
@@ -645,7 +684,7 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		"Normal : l'expérience prévue.   Difficile : délais serrés, dégâts accrus, mais meilleure paie et plus d'XP.\n\n"
 		"PROGRESSION\n"
 		"Chaque livraison rapporte de l'XP. En montant de niveau vous débloquez de nouveaux meubles, des commandes\n"
-		"plus grandes et de nouveaux quartiers (niveaux 3, 6 et 9). Au dépôt, les 3 bornes du mur Est permettent\n"
+		"plus grandes et de nouveaux quartiers (niveaux 3, 6 et 9). Au dépôt, l'établi du mur Est (3 postes) permet\n"
 		"d'acheter des améliorations : Outils (montage plus rapide), Camion (plus rapide, plus solide),\n"
 		"Dépôt (bonus de paie, chargement automatique, recyclage mieux payé).\n"
 		"Chaque amélioration change l'apparence des outils, du camion ou du dépôt.\n"

@@ -98,6 +98,12 @@ namespace LivreurData
 	FString AccessoryName(int32 Type);
 	int32 NumBodyTypes();
 	FString BodyName(int32 Type);
+	int32 NumGenders();
+	FString GenderName(int32 Gender);
+	int32 NumHairStyles();
+	FString HairName(int32 Style);
+	const TArray<FLinearColor>& HairPalette();
+	const TArray<FLinearColor>& EyePalette();
 }
 
 /** Progression : niveaux, déblocages, améliorations, difficulté. */
@@ -145,7 +151,8 @@ namespace LivreurLayout
 	FVector DepotDeliveryPoint();
 	FTransform TruckParking();
 	FTransform BoardTransform();
-	FTransform DumpsterTransform();
+	/** Les deux bennes de tri, devant le dépôt côté est. */
+	FTransform DumpsterTransform(EPackagingKind Kind);
 	FVector CartonSpawnLocation(int32 Index);
 	FTransform PlayerSpawn(int32 Index);
 	bool IsNearDepot(const FVector& Location);
@@ -156,5 +163,6 @@ namespace LivreurLayout
 	/** Toutes les routes de la ville (tous quartiers). */
 	const TArray<FLivreurRoad>& GetRoads();
 	float RoadWidth();
-	FTransform UpgradeStationTransform(EUpgradeKind Kind);
+	/** Etabli des améliorations, contre le mur est du dépôt. */
+	FTransform WorkbenchTransform();
 }

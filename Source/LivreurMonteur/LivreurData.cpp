@@ -517,6 +517,36 @@ FString LivreurData::BodyName(int32 Type)
 	return Names[FMath::Clamp(Type, 0, 2)];
 }
 
+int32 LivreurData::NumGenders() { return 2; }
+FString LivreurData::GenderName(int32 Gender)
+{
+	return Gender == 1 ? TEXT("Femme") : TEXT("Homme");
+}
+
+int32 LivreurData::NumHairStyles() { return 8; }
+FString LivreurData::HairName(int32 Style)
+{
+	static const TCHAR* Names[] = { TEXT("Rasé"), TEXT("Court"), TEXT("Mi-long"), TEXT("Long"), TEXT("Queue de cheval"), TEXT("Chignon"), TEXT("Bouclé"), TEXT("Crête") };
+	return Names[FMath::Clamp(Style, 0, 7)];
+}
+
+const TArray<FLinearColor>& LivreurData::HairPalette()
+{
+	static const TArray<FLinearColor> L = {
+		SRGB(25, 20, 18), SRGB(70, 42, 24), SRGB(120, 75, 40), SRGB(185, 120, 60),
+		SRGB(235, 205, 130), SRGB(170, 60, 30), SRGB(200, 200, 205), SRGB(240, 120, 180), SRGB(60, 120, 230)
+	};
+	return L;
+}
+
+const TArray<FLinearColor>& LivreurData::EyePalette()
+{
+	static const TArray<FLinearColor> L = {
+		SRGB(20, 20, 22), SRGB(90, 55, 30), SRGB(60, 120, 200), SRGB(70, 140, 80), SRGB(130, 130, 140)
+	};
+	return L;
+}
+
 FLivreurAppearance LivreurData::MakeRandomAppearance(FRandomStream& Stream)
 {
 	FLivreurAppearance A;
@@ -529,6 +559,19 @@ FLivreurAppearance LivreurData::MakeRandomAppearance(FRandomStream& Stream)
 	A.HatType = (uint8)Stream.RandRange(0, NumHatTypes() - 1);
 	A.FaceAccessory = (uint8)Stream.RandRange(0, NumAccessories() - 1);
 	A.BodyType = (uint8)Stream.RandRange(0, NumBodyTypes() - 1);
+	A.Gender = (uint8)Stream.RandRange(0, 1);
+	// Coiffures plus probables selon le genre (mais tout est permis)
+	static const uint8 HairMan[] = { 0, 1, 1, 1, 2, 6, 7, 3 };
+	static const uint8 HairWoman[] = { 3, 3, 4, 4, 5, 2, 6, 1 };
+	A.HairStyle = A.Gender == 1 ? HairWoman[Stream.RandRange(0, 7)] : HairMan[Stream.RandRange(0, 7)];
+	const TArray<FLinearColor>& Hairs = HairPalette();
+	A.HairColor = Hairs[Stream.RandRange(0, Stream.FRand() < 0.85f ? 6 : Hairs.Num() - 1)];
+	const TArray<FLinearColor>& Eyes = EyePalette();
+	A.EyeColor = Eyes[Stream.RandRange(0, Eyes.Num() - 1)];
+	if (A.Gender == 1 && (A.FaceAccessory == 2 || A.FaceAccessory == 3))
+	{
+		A.FaceAccessory = Stream.FRand() < 0.5f ? 0 : 1; // pas de barbe tirée au hasard pour les PNJ femmes
+	}
 	return A;
 }
 
@@ -539,6 +582,22 @@ FLivreurAppearance LivreurData::MakeClientAppearance(int32 ClientIndex)
 	if (const FClientDef* Def = GetClient(ClientIndex))
 	{
 		A.Name = Def->Name;
+		if (Def->Kind == EClientKind::Particulier)
+		{
+			// Le genre du PNJ suit son prénom
+			static const TCHAR* Feminine[] = { TEXT("Sophie"), TEXT("Lara"), TEXT("Annie"), TEXT("Sarah"), TEXT("Thérèse"), TEXT("Agathe") };
+			bool bFemme = false;
+			for (const TCHAR* First : Feminine) { bFemme |= Def->Name.StartsWith(First); }
+			const uint8 NewGender = bFemme ? 1 : 0;
+			if (NewGender != A.Gender)
+			{
+				A.Gender = NewGender;
+				static const uint8 HairMan[] = { 0, 1, 1, 6, 7 };
+				static const uint8 HairWoman[] = { 3, 4, 5, 2, 6 };
+				A.HairStyle = bFemme ? HairWoman[ClientIndex % 5] : HairMan[ClientIndex % 5];
+				if (bFemme && (A.FaceAccessory == 2 || A.FaceAccessory == 3)) { A.FaceAccessory = 0; }
+			}
+		}
 		if (Def->Kind == EClientKind::Entreprise)
 		{
 			// Tenue de bureau : costume sombre, chemise claire
@@ -667,7 +726,11 @@ FVector LivreurLayout::DepotCenter() { return FVector(0.f, -2700.f, 0.f); }
 FVector LivreurLayout::DepotDeliveryPoint() { return FVector(0.f, -1900.f, 0.f); }
 FTransform LivreurLayout::TruckParking() { return FTransform(FRotator(0.f, 90.f, 0.f), FVector(0.f, -1150.f, 150.f)); }
 FTransform LivreurLayout::BoardTransform() { return FTransform(FRotator(0.f, 0.f, 0.f), FVector(-1548.f, -2500.f, 0.f)); }
-FTransform LivreurLayout::DumpsterTransform() { return FTransform(FRotator(0.f, 180.f, 0.f), FVector(2000.f, -1450.f, 0.f)); }
+FTransform LivreurLayout::DumpsterTransform(EPackagingKind Kind)
+{
+	// Panneaux tournés vers -X (vers l'entrée du dépôt)
+	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(2050.f, Kind == EPackagingKind::Carton ? -1200.f : -1660.f, 0.f));
+}
 
 FVector LivreurLayout::CartonSpawnLocation(int32 Index)
 {
@@ -698,11 +761,10 @@ FTransform LivreurLayout::MenuCameraTransform()
 }
 FTransform LivreurLayout::MenuTruckTransform() { return FTransform(FRotator(0.f, 70.f, 0.f), FVector(-650.f, -1600.f, 150.f)); }
 
-FTransform LivreurLayout::UpgradeStationTransform(EUpgradeKind Kind)
+FTransform LivreurLayout::WorkbenchTransform()
 {
-	// Le long du mur est du dépôt, tournées vers l'intérieur.
-	const float Y = -2150.f - (float)(int32)Kind * 520.f;
-	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(1480.f, Y, 0.f));
+	// Contre le mur est du dépôt, tourné vers l'intérieur.
+	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(1520.f, -2650.f, 0.f));
 }
 
 float LivreurLayout::RoadWidth() { return 1200.f; }

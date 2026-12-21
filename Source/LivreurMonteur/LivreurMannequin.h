@@ -42,6 +42,12 @@ struct FMannequinParts
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> HatMain = nullptr;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> HatExtra = nullptr;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Accessory = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> HairMain = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> HairBack = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> HairExtra = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> BrowL = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> BrowR = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mouth = nullptr;
 
 	void ForEachMesh(TFunctionRef<void(UStaticMeshComponent*)> Fn) const;
 };

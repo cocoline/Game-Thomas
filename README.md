@@ -105,8 +105,11 @@ Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiqu
    Un mauvais outil = une erreur comptée dans l'évaluation.
 6. **Placement** — Portez le meuble monté sur un des contours au sol de la maison. Il s'aimante, sauf chez les
    clients *Maniaques* où la précision de placement est notée.
-7. **Emballages** — Les clients *Propres* veulent qu'on reparte avec les emballages (rangez-les dans le camion
-   ou jetez-les dans la benne de recyclage du dépôt : +5 € chacun, +15 € avec le dépôt au niveau max).
+7. **Emballages et tri** — Chaque carton ouvert laisse **un tas de carton** (cartons aplatis) et **un tas de
+   plastique** (film à bulles, sachet, polystyrène). Les clients *Propres* veulent qu'on reparte avec tout
+   (rangez-les dans le camion). Au dépôt, deux grosses bennes : **bleue = CARTON**, **jaune = PLASTIQUE**.
+   Bon tri : +5 € par tas (+15 € avec le dépôt au niveau max) ; erreur de tri : amende du même montant.
+   Les bennes se remplissent à vue et sont vidées régulièrement.
 8. **Signature** — Parlez au client (E) : il évalue votre travail (étoiles), vous paie, laisse éventuellement un
    pourboire, et votre réputation évolue. La réputation débloque des commandes mieux payées.
 
@@ -130,11 +133,12 @@ Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiqu
 - Monter de niveau **débloque de nouveaux meubles** (ex. commode au niv. 5, canapé au 6, armoire au 8,
   lit superposé au 10), des commandes **avec plus de meubles**, et **agrandit la ville** :
   nouveaux quartiers et clients aux niveaux **3, 6 et 9** (le GPS les inclut automatiquement).
-- Au dépôt, **3 bornes d'amélioration** (mur Est, près du tableau) — visez-les et appuyez sur E :
+- Au dépôt, **l'établi d'atelier** (mur Est) a 3 postes — visez-en un et appuyez sur E :
   - **Outils** : montage et déballage jusqu'à 2× plus rapides.
   - **Camion** : vitesse +30 % et carrosserie qui encaisse mieux les chocs.
   - **Dépôt** : bonus de paie, chargement automatique des cartons à l'acceptation, recyclage mieux payé.
-  Chaque palier demande un niveau minimum et coûte de l'argent de l'équipe.
+  Chaque palier demande un niveau minimum et coûte de l'argent de l'équipe. Sur l'établi, des voyants verts
+  indiquent les paliers achetés ; la maquette du camion prend la livrée du vrai camion.
 
 ### Améliorations visibles
 Chaque palier change l'apparence en jeu (pour tous les joueurs) :
@@ -187,8 +191,11 @@ poste de travail ANGLE DROIT, lits superposés DODO DUO.
 
 ## 4. Personnalisation du personnage
 
-Menu principal → **Personnaliser mon livreur** : nom, couleur de peau, tenue, pantalon, couvre-chef
-(casquette, bonnet, casque de chantier, chapeau…), accessoire (lunettes, moustache…), silhouette.
+Menu principal → **Personnaliser mon personnage** : nom, **genre (homme / femme)**, couleur de peau,
+**coiffure** (rasé, court, mi-long, long, queue de cheval, chignon, bouclé, crête), **couleur des cheveux**,
+**couleur des yeux**, tenue, pantalon, couvre-chef (casquette, bonnet, casque de chantier, chapeau…),
+accessoire (lunettes, moustache…), silhouette. Le genre change la silhouette (épaules, taille, hanches) et le
+visage (sourcils, yeux, bouche) ; les PNJ (clients, passants) ont eux aussi un genre et une coiffure.
 Aperçu en direct ; le profil est sauvegardé localement et répliqué aux autres joueurs en multijoueur.
 
 ---
@@ -245,12 +252,12 @@ si vous les chargez par chemin dans le code.
 | `LivreurHUD` | Viseur, invites, barre de progression, outils, bon de commande, GPS, notifications, bilan |
 | `DeliveryTruck` | Camion conduisible (arcade, simulé par le conducteur et synchronisé), 18 emplacements de cargaison |
 | `CartonActor`, `FurnitureActor`, `PackagingActor`, `PlacementMarker` | Objets du métier |
-| `ClientHouse`, `DepotActor`, `OrderBoard`, `Dumpster`, `LivreurWorldBuilder` | Lieux et décor procéduraux |
+| `ClientHouse`, `DepotActor`, `OrderBoard`, `Dumpster` (bennes de tri), `LivreurWorldBuilder` | Lieux et décor procéduraux |
 | `LivreurData` | Catalogue des meubles, clients, maisons, palettes, disposition du dépôt, routes, règles de progression et de difficulté |
 | `LivreurGPS` | Itinéraire sur le réseau routier (Dijkstra) et consignes de virage |
 | `LivreurAudio` | Sons et musiques synthétisés par code (`USoundWaveProcedural`), volumes |
 | `LivreurAmbience` | Piétons, chiens, circulation, bus et oiseaux (décor animé, simulé localement) |
-| `UpgradeStation` | Bornes d'achat des améliorations Outils / Camion / Dépôt |
+| `Workbench` | Etabli d'atelier : achat des améliorations Outils / Camion / Dépôt (3 postes) |
 
 Limites connues : le code n'a pas été compilé ; l'équilibrage (prix, délais, vitesse du camion) est à ajuster
 en jouant ; les graphismes sont volontairement simples tant qu'aucun pack Fab n'est intégré.

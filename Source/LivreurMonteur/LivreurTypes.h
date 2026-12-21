@@ -40,6 +40,14 @@ enum class EItemState : uint8
 	Place        // meuble installé chez le client
 };
 
+/** Matière d'un tas d'emballages, pour le tri au dépôt. */
+UENUM(BlueprintType)
+enum class EPackagingKind : uint8
+{
+	Carton,
+	Plastique
+};
+
 UENUM(BlueprintType)
 enum class EShape : uint8
 {
@@ -142,6 +150,20 @@ struct FLivreurAppearance
 	/** 0 mince, 1 normal, 2 costaud */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	uint8 BodyType = 1;
+
+	/** 0 homme, 1 femme */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	uint8 Gender = 0;
+
+	/** 0 rasé, 1 court, 2 mi-long, 3 long, 4 queue de cheval, 5 chignon, 6 bouclé, 7 crête */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	uint8 HairStyle = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor HairColor = FLinearColor(0.16f, 0.08f, 0.04f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor EyeColor = FLinearColor(0.03f, 0.03f, 0.035f);
 };
 
 /** Une commande de livraison/montage. */

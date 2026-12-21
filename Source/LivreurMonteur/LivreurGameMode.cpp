@@ -18,7 +18,7 @@
 #include "FurnitureActor.h"
 #include "PackagingActor.h"
 #include "PlacementMarker.h"
-#include "UpgradeStation.h"
+#include "Workbench.h"
 #include "LivreurAudio.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -73,18 +73,19 @@ void ALivreurGameMode::SpawnWorld()
 	World->SpawnActor<ALivreurWorldBuilder>(ALivreurWorldBuilder::StaticClass(), FTransform::Identity, Params);
 	World->SpawnActor<ADepotActor>(ADepotActor::StaticClass(), FTransform(LivreurLayout::DepotCenter()), Params);
 	World->SpawnActor<AOrderBoard>(AOrderBoard::StaticClass(), LivreurLayout::BoardTransform(), Params);
-	World->SpawnActor<ADumpster>(ADumpster::StaticClass(), LivreurLayout::DumpsterTransform(), Params);
-
-	// Bornes d'amélioration (outils, camion, dépôt)
-	for (int32 K = 0; K < (int32)EUpgradeKind::Count; ++K)
+	// Bennes de tri : carton et plastique
+	for (EPackagingKind Kind : { EPackagingKind::Carton, EPackagingKind::Plastique })
 	{
-		const FTransform T = LivreurLayout::UpgradeStationTransform((EUpgradeKind)K);
-		if (AUpgradeStation* Station = World->SpawnActorDeferred<AUpgradeStation>(AUpgradeStation::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		const FTransform BinT = LivreurLayout::DumpsterTransform(Kind);
+		if (ADumpster* Bin = World->SpawnActorDeferred<ADumpster>(ADumpster::StaticClass(), BinT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
-			Station->InitStation((EUpgradeKind)K);
-			Station->FinishSpawning(T);
+			Bin->InitBin(Kind);
+			Bin->FinishSpawning(BinT);
 		}
 	}
+
+	// Etabli d'amélioration (outils, camion, dépôt)
+	World->SpawnActor<AWorkbench>(AWorkbench::StaticClass(), LivreurLayout::WorkbenchTransform(), Params);
 
 	// Maisons : seules celles des quartiers débloqués existent (la ville s'agrandit avec le niveau).
 	Houses.SetNum(LivreurData::GetHouses().Num());
@@ -780,12 +781,18 @@ void ALivreurGameMode::UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By)
 	}
 
 	// Les emballages restent sur place...
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	const FVector PackLoc = T.GetLocation() + FRotator(0.f, T.Rotator().Yaw + 90.f, 0.f).Vector() * 90.f;
-	if (APackagingActor* Pack = GetWorld()->SpawnActor<APackagingActor>(APackagingActor::StaticClass(), FTransform(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), PackLoc), Params))
+	// ... en deux tas à trier : le carton et le plastique
+	for (EPackagingKind PackKind : { EPackagingKind::Carton, EPackagingKind::Plastique })
 	{
-		Pack->ContractId = Carton->ContractId;
+		const float Side = PackKind == EPackagingKind::Carton ? 90.f : -90.f;
+		const FVector PackLoc = T.GetLocation() + FRotator(0.f, T.Rotator().Yaw + 90.f, 0.f).Vector() * Side;
+		const FTransform PackT(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), PackLoc);
+		if (APackagingActor* Pack = GetWorld()->SpawnActorDeferred<APackagingActor>(APackagingActor::StaticClass(), PackT, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Pack->InitPackaging(PackKind);
+			Pack->ContractId = Carton->ContractId;
+			Pack->FinishSpawning(PackT);
+		}
 	}
 
 	LivreurAudio::PlayAll(this, ELivreurSound::Cutter, T.GetLocation());
@@ -1086,7 +1093,7 @@ void ALivreurGameMode::CompleteContract(AClientHouse* House)
 	}
 	else if (Packaging > 0)
 	{
-		const float Penalty = FMath::Min(1.f, 0.25f * Packaging * PenaltyFactor);
+		const float Penalty = FMath::Min(1.f, 0.125f * Packaging * PenaltyFactor);
 		Stars -= Penalty;
 		Lines.Add(FString::Printf(TEXT("%d tas d'emballages oubliés : -%.2f"), Packaging, Penalty));
 	}
