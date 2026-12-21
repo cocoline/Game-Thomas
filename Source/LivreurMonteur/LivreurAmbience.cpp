@@ -165,6 +165,11 @@ void LivreurAmbience::SpawnDistrict(UWorld* World, int32 District)
 		{
 			const float Along = FMath::Lerp(R.Min + 1500.f, R.Max - 1500.f, (c + 0.5f) / NumCars);
 			int32 Kind = Rand.FRand() < 0.3f ? 1 : 0;
+			// Rien ne démarre devant le dépôt (X entre -2500 et 2500 sur la rue principale) : l'entrée reste dégagée.
+			if (District == 0 && R.bH && FMath::Abs(Along) < 2500.f)
+			{
+				continue;
+			}
 			if (!bBus && District == 0 && R.bH)
 			{
 				Kind = 2; // la ligne de bus de la rue principale

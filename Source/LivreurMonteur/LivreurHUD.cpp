@@ -24,6 +24,39 @@ namespace
 	const FLinearColor HudSoft(0.85f, 0.88f, 0.95f);
 	const FLinearColor HudGood(0.4f, 1.f, 0.5f);
 	const FLinearColor HudBad(1.f, 0.35f, 0.3f);
+
+	/**
+	 * Dessine une étoile à 5 branches pleine (éventail de 10 triangles).
+	 * Fill : 1 = étoile entière, 0.5 = moitié gauche seulement.
+	 */
+	void HudDrawStar(UCanvas* Canvas, const FVector2D& C, float R, const FLinearColor& Color, float Fill = 1.f)
+	{
+		if (!Canvas || R <= 0.f)
+		{
+			return;
+		}
+		FVector2D Pts[11];
+		for (int32 i = 0; i <= 10; ++i)
+		{
+			const float Ang = FMath::DegreesToRadians(-90.f + 36.f * i);
+			const float Rad = (i % 2 == 0) ? R : R * 0.42f;
+			Pts[i] = C + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Rad;
+		}
+		TArray<FCanvasUVTri> Tris;
+		const int32 First = Fill >= 0.99f ? 0 : 5; // triangles 5..9 = moitié gauche
+		for (int32 i = First; i < 10; ++i)
+		{
+			FCanvasUVTri T;
+			T.V0_Pos = C;
+			T.V1_Pos = Pts[i];
+			T.V2_Pos = Pts[i + 1];
+			T.V0_Color = Color;
+			T.V1_Color = Color;
+			T.V2_Color = Color;
+			Tris.Add(T);
+		}
+		Canvas->K2_DrawTriangle(nullptr, Tris);
+	}
 }
 
 void ALivreurHUD::BeginPlay()
@@ -479,7 +512,7 @@ void ALivreurHUD::DrawSummary(ALivreurGameState* GS)
 	UFont* Large = HudLarge();
 	UFont* Medium = HudMedium();
 	const float W = 800.f * UI;
-	const float H = (240.f + S.Lines.Num() * 28.f) * UI;
+	const float H = (262.f + S.Lines.Num() * 28.f) * UI;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = Canvas->ClipY * 0.2f;
 	Panel(X, Y, W, H, FLinearColor(0.02f, 0.02f, 0.05f, 0.85f));
@@ -488,13 +521,34 @@ void ALivreurHUD::DrawSummary(ALivreurGameState* GS)
 	Text(FString::Printf(TEXT("BON DE LIVRAISON SIGNÉ — %s"), *S.ClientName), X + W * 0.5f, TY, HudOrange, Large, 0.8f, true);
 	TY += 40.f * UI;
 
-	FString StarsStr;
-	for (int32 i = 0; i < 5; ++i)
+	// Étoiles dessinées : fond gris, remplissage doré, apparition une à une avec un petit rebond
 	{
-		StarsStr += (S.Stars >= i + 0.75f) ? TEXT("[*]") : (S.Stars >= i + 0.25f ? TEXT("[+]") : TEXT("[ ]"));
+		const float StarR = 22.f * UI;
+		const float Gap = 54.f * UI;
+		const float RowCY = TY + StarR + 2.f * UI;
+		const float StartX = X + W * 0.5f - Gap * 2.f - 60.f * UI;
+		const float Age = Now - SummaryShownAt;
+		const FLinearColor Gold(1.f, 0.78f, 0.12f);
+		const FLinearColor GoldLight(1.f, 0.93f, 0.55f);
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const FVector2D C(StartX + Gap * i, RowCY);
+			const float T = FMath::Clamp((Age - 0.25f - 0.18f * i) / 0.35f, 0.f, 1.f);
+			const float Pop = T <= 0.f ? 0.f : (T < 1.f ? FMath::Sin(T * PI * 0.5f) * (1.f + 0.25f * FMath::Sin(T * PI)) : 1.f);
+			HudDrawStar(Canvas, C + FVector2D(3.f, 3.f) * UI, StarR + 2.f * UI, FLinearColor(0.f, 0.f, 0.f, 0.55f));
+			HudDrawStar(Canvas, C, StarR + 2.f * UI, FLinearColor(0.12f, 0.12f, 0.16f, 1.f));
+			HudDrawStar(Canvas, C, StarR, FLinearColor(0.32f, 0.32f, 0.38f, 1.f));
+			const float Fill = S.Stars >= i + 0.75f ? 1.f : (S.Stars >= i + 0.25f ? 0.5f : 0.f);
+			if (Fill > 0.f && Pop > 0.f)
+			{
+				HudDrawStar(Canvas, C, StarR * Pop, Gold, Fill);
+				HudDrawStar(Canvas, C - FVector2D(0.f, 2.f * UI) * Pop, StarR * 0.45f * Pop, GoldLight, Fill);
+			}
+		}
+		const FLinearColor ScoreColor = S.Stars >= 3.5f ? HudGood : (S.Stars >= 2.f ? HudOrange : HudBad);
+		Text(FString::Printf(TEXT("%.1f / 5"), S.Stars), StartX + Gap * 4.f + 40.f * UI, RowCY - 14.f * UI, ScoreColor, Large, 0.8f);
+		TY += StarR * 2.f + 20.f * UI;
 	}
-	Text(FString::Printf(TEXT("%s   %.1f / 5"), *StarsStr, S.Stars), X + W * 0.5f, TY, S.Stars >= 3.5f ? HudGood : (S.Stars >= 2.f ? HudOrange : HudBad), Large, 0.8f, true);
-	TY += 42.f * UI;
 	for (const FString& L : S.Lines)
 	{
 		Text(L, X + 30.f * UI, TY, HudSoft, Medium, 0.9f);

@@ -20,7 +20,10 @@ public class LivreurMonteur : ModuleRules
 			"SlateCore",
 			"NetCore",
 			"OnlineSubsystem",
-			"OnlineSubsystemUtils"
+			"OnlineSubsystemUtils",
+			// Génération à l'exécution des formes "low poly" (sphère, cylindre et cône à facettes)
+			"MeshDescription",
+			"StaticMeshDescription"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "Sockets" });

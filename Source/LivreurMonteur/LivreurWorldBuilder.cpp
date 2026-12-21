@@ -11,6 +11,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "LivreurAmbience.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
 
 namespace
 {
@@ -65,8 +67,10 @@ ALivreurWorldBuilder::ALivreurWorldBuilder()
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(SceneRoot);
 	Sun->SetMobility(EComponentMobility::Movable);
-	Sun->SetRelativeRotation(FRotator(-42.f, 35.f, 0.f));
-	Sun->SetIntensity(9.f);
+	// Lumière douce et chaude du style low poly : soleil un peu rasant, ombres franches
+	Sun->SetRelativeRotation(FRotator(-38.f, 35.f, 0.f));
+	Sun->SetIntensity(8.5f);
+	Sun->SetLightColor(FLinearColor(1.f, 0.93f, 0.82f));
 	Sun->bAtmosphereSunLight = true;
 	Sun->SetCastShadows(true);
 
@@ -74,28 +78,56 @@ ALivreurWorldBuilder::ALivreurWorldBuilder()
 	SkyLight->SetupAttachment(SceneRoot);
 	SkyLight->SetMobility(EComponentMobility::Movable);
 	SkyLight->bRealTimeCapture = true;
-	SkyLight->Intensity = 1.2f;
+	SkyLight->Intensity = 1.45f;
 
 	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(SceneRoot);
 
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
 	Fog->SetupAttachment(SceneRoot);
-	Fog->SetFogDensity(0.006f);
+	Fog->SetFogDensity(0.0035f);
+	Fog->SetFogInscatteringColor(FLinearColor(0.55f, 0.68f, 0.9f));
 }
 
 void ALivreurWorldBuilder::BeginPlay()
 {
 	Super::BeginPlay();
+	HideMapLeftovers();
 	BuildGround();
 	BuildDistrict(0);
 	BuiltDistricts = 1;
 	BuildVegetation();
 }
 
+void ALivreurWorldBuilder::HideMapLeftovers()
+{
+	// Toute la ville est générée par le code : aucun AStaticMeshActor n'est jamais créé par le jeu.
+	// Ceux qui existent viennent de la carte moteur chargée (ex. un cube posé à l'origine,
+	// c'est-à-dire sur la route juste devant le dépôt) : on les cache et on retire leur collision.
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		AStaticMeshActor* Leftover = *It;
+		if (!Leftover || Leftover->IsActorBeingDestroyed())
+		{
+			continue;
+		}
+		Leftover->SetActorHiddenInGame(true);
+		Leftover->SetActorEnableCollision(false);
+	}
+}
+
 void ALivreurWorldBuilder::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// Les nuages dérivent doucement vers l'est et reviennent de l'autre côté
+	for (USceneComponent* Cloud : Clouds)
+	{
+		if (!Cloud) { continue; }
+		FVector L = Cloud->GetRelativeLocation();
+		L.X += 120.f * DeltaSeconds;
+		if (L.X > 32000.f) { L.X = -22000.f; }
+		Cloud->SetRelativeLocation(L);
+	}
 	// La ville s'agrandit quand l'équipe monte de niveau (valeur répliquée par le GameState).
 	const ALivreurGameState* GS = GetWorld()->GetGameState<ALivreurGameState>();
 	const int32 Wanted = GS ? FMath::Clamp(GS->UnlockedDistricts, 1, LivreurProgress::NumDistricts()) : 1;
@@ -130,6 +162,8 @@ void ALivreurWorldBuilder::BuildGround()
 {
 	using namespace LivreurStatics;
 	AddShape(this, SceneRoot, EShape::Cube, FVector(0, 0, -50.f), FVector(WbWorldHalf * 2.f, WbWorldHalf * 2.f, 100.f), LivreurData::SRGB(96, 140, 70));
+	// Plaine lointaine (sans collision) jusqu'au pied des montagnes de l'horizon
+	AddShape(this, SceneRoot, EShape::Cube, FVector(0, 0, -62.f), FVector(160000.f, 160000.f, 100.f), LivreurData::SRGB(88, 132, 66), false);
 	// Murs invisibles en bordure de carte (pour ne pas tomber dans le vide)
 	const float H = 800.f;
 	for (int32 i = 0; i < 4; ++i)
@@ -141,7 +175,7 @@ void ALivreurWorldBuilder::BuildGround()
 			bX ? FVector(100, WbWorldHalf * 2.f, H) : FVector(WbWorldHalf * 2.f, 100, H), FLinearColor::Gray);
 		Wall->SetVisibility(false);
 	}
-	// Collines lointaines décoratives
+	// Collines à facettes en bord de carte
 	FRandomStream Rand(77);
 	for (int32 i = 0; i < 18; ++i)
 	{
@@ -149,7 +183,48 @@ void ALivreurWorldBuilder::BuildGround()
 		const float R = WbWorldHalf - 1500.f;
 		const FVector P(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, -400.f);
 		const float S = Rand.FRandRange(3000.f, 6000.f);
-		AddShape(this, SceneRoot, EShape::Sphere, P, FVector(S, S, Rand.FRandRange(1500.f, 3000.f)), LivreurData::SRGB(80, 125, 60), false);
+		UStaticMeshComponent* Hill = AddShape(this, SceneRoot, EShape::Sphere, P, FVector(S, S, Rand.FRandRange(1500.f, 3000.f)), LivreurData::SRGB(80, 125, 60), false);
+		Hill->SetRelativeRotation(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f));
+	}
+	// Montagnes low poly à l'horizon (cônes à facettes avec un sommet enneigé)
+	for (int32 i = 0; i < 22; ++i)
+	{
+		const float Angle = (i + Rand.FRandRange(-0.3f, 0.3f)) * (2.f * PI / 22.f);
+		const float R = WbWorldHalf + Rand.FRandRange(4000.f, 9000.f);
+		const float Base = Rand.FRandRange(9000.f, 15000.f);
+		const float Height = Rand.FRandRange(7000.f, 13000.f);
+		const FVector P(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, Height * 0.5f - 300.f);
+		const FRotator Yaw(0.f, Rand.FRandRange(0.f, 360.f), 0.f);
+		const FLinearColor Rock = FMath::Lerp(LivreurData::SRGB(105, 115, 130), LivreurData::SRGB(125, 110, 100), Rand.FRand());
+		UStaticMeshComponent* Mountain = AddShape(this, SceneRoot, EShape::Cone, P, FVector(Base, Base, Height), Rock, false);
+		Mountain->SetRelativeRotation(Yaw);
+		Mountain->SetCastShadow(false);
+		// Neige : petit cône blanc qui coiffe le sommet (même pente)
+		const float Cap = 0.3f;
+		UStaticMeshComponent* Snow = AddShape(this, SceneRoot, EShape::Cone, P + FVector(0, 0, Height * (0.5f - Cap * 0.5f) + 15.f),
+			FVector(Base * Cap * 1.02f, Base * Cap * 1.02f, Height * Cap), LivreurData::SRGB(245, 248, 255), false);
+		Snow->SetRelativeRotation(Yaw);
+		Snow->SetCastShadow(false);
+	}
+	// Nuages low poly : grappes de sphères à facettes, blanches, qui dérivent lentement (voir Tick)
+	for (int32 i = 0; i < 14; ++i)
+	{
+		USceneComponent* Cloud = NewObject<USceneComponent>(this);
+		Cloud->SetMobility(EComponentMobility::Movable);
+		Cloud->SetupAttachment(SceneRoot);
+		Cloud->RegisterComponent();
+		AddInstanceComponent(Cloud);
+		Cloud->SetRelativeLocation(FVector(Rand.FRandRange(-20000.f, 30000.f), Rand.FRandRange(-20000.f, 20000.f), Rand.FRandRange(5500.f, 8000.f)));
+		const int32 Puffs = Rand.RandRange(3, 5);
+		for (int32 k = 0; k < Puffs; ++k)
+		{
+			const float PS = Rand.FRandRange(700.f, 1300.f);
+			UStaticMeshComponent* Puff = AddShape(this, Cloud, EShape::Sphere, FVector((k - Puffs * 0.5f) * 650.f, Rand.FRandRange(-250.f, 250.f), Rand.FRandRange(-120.f, 200.f)),
+				FVector(PS * 1.3f, PS, PS * 0.7f), FLinearColor(0.97f, 0.98f, 1.f), false);
+			Puff->SetRelativeRotation(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f));
+			Puff->SetCastShadow(false);
+		}
+		Clouds.Add(Cloud);
 	}
 }
 
@@ -176,6 +251,10 @@ void ALivreurWorldBuilder::BuildVegetation()
 	UInstancedStaticMeshComponent* Trunks = MakeInstanced(EShape::Cylindre, LivreurData::SRGB(100, 70, 45), true);
 	UInstancedStaticMeshComponent* Leaves = MakeInstanced(EShape::Sphere, LivreurData::SRGB(60, 120, 50), false);
 	UInstancedStaticMeshComponent* Pines = MakeInstanced(EShape::Cone, LivreurData::SRGB(40, 95, 55), false);
+	UInstancedStaticMeshComponent* LeavesLight = MakeInstanced(EShape::Sphere, LivreurData::SRGB(110, 160, 60), false);
+	UInstancedStaticMeshComponent* Autumn = MakeInstanced(EShape::Sphere, LivreurData::SRGB(225, 140, 50), false);
+	UInstancedStaticMeshComponent* Rocks = MakeInstanced(EShape::Sphere, LivreurData::SRGB(130, 130, 140), true);
+	UInstancedStaticMeshComponent* Bushes = MakeInstanced(EShape::Sphere, LivreurData::SRGB(70, 135, 55), false);
 
 	FRandomStream Rand(1234);
 	int32 Placed = 0;
@@ -190,13 +269,45 @@ void ALivreurWorldBuilder::BuildVegetation()
 		const float S = Rand.FRandRange(0.8f, 1.4f);
 		const FVector Base(P.X, P.Y, 0.f);
 		Trunks->AddInstance(FTransform(FRotator::ZeroRotator, Base + FVector(0, 0, 150.f * S), FVector(0.35f * S, 0.35f * S, 3.f * S)));
-		if (Rand.FRand() < 0.5f)
+		const FRotator Yaw(0.f, Rand.FRandRange(0.f, 360.f), 0.f);
+		const float Kind = Rand.FRand();
+		if (Kind < 0.5f)
 		{
-			Leaves->AddInstance(FTransform(FRotator::ZeroRotator, Base + FVector(0, 0, 360.f * S), FVector(2.6f * S, 2.6f * S, 2.4f * S)));
+			// Feuillu low poly : grappe de 3 boules à facettes (parfois aux couleurs d'automne)
+			UInstancedStaticMeshComponent* Crown = Kind < 0.08f ? Autumn : (Kind < 0.25f ? LeavesLight : Leaves);
+			Crown->AddInstance(FTransform(Yaw, Base + FVector(0, 0, 360.f * S), FVector(2.4f * S, 2.4f * S, 2.2f * S)));
+			Crown->AddInstance(FTransform(Yaw + FRotator(0.f, 40.f, 0.f), Base + Yaw.RotateVector(FVector(70.f, 50.f, 300.f)) * S, FVector(1.6f * S)));
+			Crown->AddInstance(FTransform(Yaw + FRotator(0.f, 80.f, 0.f), Base + Yaw.RotateVector(FVector(-60.f, -60.f, 450.f)) * S, FVector(1.4f * S)));
 		}
 		else
 		{
-			Pines->AddInstance(FTransform(FRotator::ZeroRotator, Base + FVector(0, 0, 420.f * S), FVector(2.4f * S, 2.4f * S, 4.5f * S)));
+			// Sapin low poly : trois étages de cônes à facettes
+			Pines->AddInstance(FTransform(Yaw, Base + FVector(0, 0, 300.f * S), FVector(2.6f * S, 2.6f * S, 2.4f * S)));
+			Pines->AddInstance(FTransform(Yaw + FRotator(0.f, 25.f, 0.f), Base + FVector(0, 0, 440.f * S), FVector(2.0f * S, 2.0f * S, 2.0f * S)));
+			Pines->AddInstance(FTransform(Yaw + FRotator(0.f, 50.f, 0.f), Base + FVector(0, 0, 570.f * S), FVector(1.3f * S, 1.3f * S, 1.6f * S)));
+		}
+	}
+
+	// Rochers et buissons à facettes
+	int32 Extras = 0;
+	for (int32 Try = 0; Try < 1500 && Extras < 160; ++Try)
+	{
+		const FVector2D P(Rand.FRandRange(-12000.f, 23000.f), Rand.FRandRange(-12000.f, 12000.f));
+		if (!IsFreeSpot(P, -150.f))
+		{
+			continue;
+		}
+		++Extras;
+		const FRotator Rot(Rand.FRandRange(-12.f, 12.f), Rand.FRandRange(0.f, 360.f), Rand.FRandRange(-12.f, 12.f));
+		if (Rand.FRand() < 0.4f)
+		{
+			const float S = Rand.FRandRange(0.6f, 1.8f);
+			Rocks->AddInstance(FTransform(Rot, FVector(P.X, P.Y, 15.f * S), FVector(1.3f * S, 1.f * S, 0.7f * S)));
+		}
+		else
+		{
+			const float S = Rand.FRandRange(0.7f, 1.3f);
+			Bushes->AddInstance(FTransform(Rot, FVector(P.X, P.Y, 35.f * S), FVector(1.4f * S, 1.2f * S, 0.9f * S)));
 		}
 	}
 }

@@ -7,6 +7,219 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/Actor.h"
 #include "Engine/Texture.h"
+#include "Engine/World.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/Package.h"
+
+namespace
+{
+	// ---- Formes low poly ----
+
+	void LpTri(TArray<FVector3f>& T, const FVector3f& A, const FVector3f& B, const FVector3f& C)
+	{
+		T.Add(A);
+		T.Add(B);
+		T.Add(C);
+	}
+
+	TArray<FVector3f> LpCylinder(int32 Sides)
+	{
+		TArray<FVector3f> T;
+		const float R = 50.f, H = 50.f;
+		for (int32 i = 0; i < Sides; ++i)
+		{
+			const float A0 = 2.f * PI * i / Sides;
+			const float A1 = 2.f * PI * (i + 1) / Sides;
+			const FVector3f P0(FMath::Cos(A0) * R, FMath::Sin(A0) * R, 0.f);
+			const FVector3f P1(FMath::Cos(A1) * R, FMath::Sin(A1) * R, 0.f);
+			const FVector3f Up(0.f, 0.f, H), Down(0.f, 0.f, -H);
+			LpTri(T, P0 + Down, P1 + Down, P1 + Up);
+			LpTri(T, P0 + Down, P1 + Up, P0 + Up);
+			LpTri(T, Up, P0 + Up, P1 + Up);
+			LpTri(T, Down, P1 + Down, P0 + Down);
+		}
+		return T;
+	}
+
+	TArray<FVector3f> LpCone(int32 Sides)
+	{
+		TArray<FVector3f> T;
+		const float R = 50.f, H = 50.f;
+		const FVector3f Apex(0.f, 0.f, H), Base(0.f, 0.f, -H);
+		for (int32 i = 0; i < Sides; ++i)
+		{
+			const float A0 = 2.f * PI * i / Sides;
+			const float A1 = 2.f * PI * (i + 1) / Sides;
+			const FVector3f P0(FMath::Cos(A0) * R, FMath::Sin(A0) * R, -H);
+			const FVector3f P1(FMath::Cos(A1) * R, FMath::Sin(A1) * R, -H);
+			LpTri(T, P0, P1, Apex);
+			LpTri(T, Base, P1, P0);
+		}
+		return T;
+	}
+
+	/** Icosaèdre subdivisé une fois (80 facettes), rayon 50. */
+	TArray<FVector3f> LpSphere()
+	{
+		const float Phi = (1.f + FMath::Sqrt(5.f)) * 0.5f;
+		TArray<FVector3f> V = {
+			FVector3f(-1, Phi, 0), FVector3f(1, Phi, 0), FVector3f(-1, -Phi, 0), FVector3f(1, -Phi, 0),
+			FVector3f(0, -1, Phi), FVector3f(0, 1, Phi), FVector3f(0, -1, -Phi), FVector3f(0, 1, -Phi),
+			FVector3f(Phi, 0, -1), FVector3f(Phi, 0, 1), FVector3f(-Phi, 0, -1), FVector3f(-Phi, 0, 1)
+		};
+		static const int32 F[20][3] = {
+			{0,11,5},{0,5,1},{0,1,7},{0,7,10},{0,10,11},{1,5,9},{5,11,4},{11,10,2},{10,7,6},{7,1,8},
+			{3,9,4},{3,4,2},{3,2,6},{3,6,8},{3,8,9},{4,9,5},{2,4,11},{6,2,10},{8,6,7},{9,8,1}
+		};
+		auto OnSphere = [](const FVector3f& P) { return P.GetSafeNormal() * 50.f; };
+		TArray<FVector3f> T;
+		for (const auto& Face : F)
+		{
+			const FVector3f A = OnSphere(V[Face[0]]), B = OnSphere(V[Face[1]]), C = OnSphere(V[Face[2]]);
+			const FVector3f AB = OnSphere((A + B) * 0.5f), BC = OnSphere((B + C) * 0.5f), CA = OnSphere((C + A) * 0.5f);
+			LpTri(T, A, AB, CA);
+			LpTri(T, B, BC, AB);
+			LpTri(T, C, CA, BC);
+			LpTri(T, AB, BC, CA);
+		}
+		return T;
+	}
+
+	/**
+	 * Construit un UStaticMesh à facettes : chaque triangle a ses propres sommets et sa normale (ombrage plat).
+	 * Chaque triangle est émis dans les deux sens d'enroulement avec la normale vers l'extérieur :
+	 * la face visible de l'extérieur est toujours correctement éclairée, quel que soit le sens attendu par le moteur.
+	 */
+	UStaticMesh* LpBuildMesh(const TCHAR* Name, const TArray<FVector3f>& Tris)
+	{
+		FMeshDescription Desc;
+		FStaticMeshAttributes Attributes(Desc);
+		Attributes.Register();
+		TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector3f> Tangents = Attributes.GetVertexInstanceTangents();
+		TVertexInstanceAttributesRef<float> Signs = Attributes.GetVertexInstanceBinormalSigns();
+		TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+		UVs.SetNumChannels(1);
+
+		const FPolygonGroupID Group = Desc.CreatePolygonGroup();
+		Attributes.GetPolygonGroupMaterialSlotNames()[Group] = FName(TEXT("Base"));
+
+		for (int32 t = 0; t + 2 < Tris.Num(); t += 3)
+		{
+			const FVector3f P[3] = { Tris[t], Tris[t + 1], Tris[t + 2] };
+			FVector3f N = FVector3f::CrossProduct(P[1] - P[0], P[2] - P[0]).GetSafeNormal();
+			const FVector3f Centroid = (P[0] + P[1] + P[2]) / 3.f;
+			if (FVector3f::DotProduct(N, Centroid) < 0.f) { N = -N; } // formes convexes centrées : normale vers l'extérieur
+			FVector3f Tan = FVector3f::CrossProduct(N, FVector3f(0.f, 0.f, 1.f));
+			if (Tan.SizeSquared() < 1e-4f) { Tan = FVector3f(1.f, 0.f, 0.f); }
+			Tan.Normalize();
+
+			for (int32 Pass = 0; Pass < 2; ++Pass)
+			{
+				TArray<FVertexInstanceID> Ids;
+				Ids.SetNum(3);
+				for (int32 k = 0; k < 3; ++k)
+				{
+					const int32 Src = Pass == 0 ? k : (k == 0 ? 0 : 3 - k);
+					const FVertexID V = Desc.CreateVertex();
+					Positions[V] = P[Src];
+					const FVertexInstanceID I = Desc.CreateVertexInstance(V);
+					Normals[I] = N;
+					Tangents[I] = Tan;
+					Signs[I] = 1.f;
+					UVs.Set(I, 0, FVector2f(P[Src].X / 100.f + 0.5f, P[Src].Z / 100.f + 0.5f));
+					Ids[k] = I;
+				}
+				Desc.CreateTriangle(Group, Ids);
+			}
+		}
+
+		UStaticMesh* Mesh = NewObject<UStaticMesh>(GetTransientPackage(), FName(Name), RF_Transient);
+		Mesh->GetStaticMaterials().Add(FStaticMaterial(LivreurStatics::GetBaseMaterial(), FName(TEXT("Base")), FName(TEXT("Base"))));
+		UStaticMesh::FBuildMeshDescriptionsParams Params;
+		Params.bBuildSimpleCollision = true;
+		Params.bFastBuild = true;
+		Params.bCommitMeshDescription = false;
+		Params.bMarkPackageDirty = false;
+		TArray<const FMeshDescription*> Descs;
+		Descs.Add(&Desc);
+		if (!Mesh->BuildFromMeshDescriptions(Descs, Params))
+		{
+			return nullptr;
+		}
+		Mesh->AddToRoot();
+		return Mesh;
+	}
+}
+
+UStaticMesh* LivreurStatics::GetLowPolyMesh(EShape Shape)
+{
+	static UStaticMesh* Cache[4] = { nullptr, nullptr, nullptr, nullptr };
+	static bool bTried[4] = { false, false, false, false };
+	const int32 I = FMath::Clamp((int32)Shape, 0, 3);
+	if (Shape == EShape::Cube)
+	{
+		return GetShapeMesh(EShape::Cube);
+	}
+	if (!bTried[I])
+	{
+		bTried[I] = true;
+		switch (Shape)
+		{
+		case EShape::Cylindre: Cache[I] = LpBuildMesh(TEXT("LowPolyCylinder"), LpCylinder(8)); break;
+		case EShape::Cone:     Cache[I] = LpBuildMesh(TEXT("LowPolyCone"), LpCone(7)); break;
+		case EShape::Sphere:   Cache[I] = LpBuildMesh(TEXT("LowPolySphere"), LpSphere()); break;
+		default: break;
+		}
+	}
+	return Cache[I] ? Cache[I] : GetShapeMesh(Shape);
+}
+
+void LivreurStatics::ApplyLowPoly(UStaticMeshComponent* Comp)
+{
+	if (!Comp || Comp->IsTemplate() || Comp->Mobility == EComponentMobility::Static)
+	{
+		return;
+	}
+	const UWorld* World = Comp->GetWorld();
+	if (!World || !World->IsGameWorld())
+	{
+		return;
+	}
+	const UStaticMesh* Current = Comp->GetStaticMesh();
+	if (!Current)
+	{
+		return;
+	}
+	for (EShape Shape : { EShape::Sphere, EShape::Cylindre, EShape::Cone })
+	{
+		if (Current == GetShapeMesh(Shape))
+		{
+			UStaticMesh* Low = GetLowPolyMesh(Shape);
+			if (Low && Low != Current)
+			{
+				Comp->SetStaticMesh(Low);
+			}
+			return;
+		}
+	}
+}
+
+FLinearColor LivreurStatics::Stylize(const FLinearColor& Color)
+{
+	// Couleurs franches façon low poly : saturation un peu renforcée, gris laissés neutres.
+	FLinearColor HSV = Color.LinearRGBToHSV();
+	if (HSV.G > 0.12f)
+	{
+		HSV.G = FMath::Min(1.f, HSV.G * 1.15f);
+	}
+	HSV.B = FMath::Min(1.f, HSV.B * 1.06f + 0.01f);
+	FLinearColor Out = HSV.HSVToLinearRGB();
+	Out.A = Color.A;
+	return Out;
+}
 
 UStaticMesh* LivreurStatics::GetShapeMesh(EShape Shape)
 {
@@ -32,6 +245,8 @@ void LivreurStatics::SetColor(UPrimitiveComponent* Comp, const FLinearColor& Col
 	{
 		return;
 	}
+	// Style low poly : les formes rondes passent en version à facettes
+	ApplyLowPoly(Cast<UStaticMeshComponent>(Comp));
 	UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Comp->GetMaterial(0));
 	if (!MID)
 	{
@@ -43,7 +258,7 @@ void LivreurStatics::SetColor(UPrimitiveComponent* Comp, const FLinearColor& Col
 		MID = UMaterialInstanceDynamic::Create(Base, Comp);
 		Comp->SetMaterial(0, MID);
 	}
-	MID->SetVectorParameterValue(TEXT("Color"), Color);
+	MID->SetVectorParameterValue(TEXT("Color"), Stylize(Color));
 }
 
 void LivreurStatics::ConfigureShape(UStaticMeshComponent* Comp, EShape Shape, const FVector& Center, const FVector& SizeCm, const FRotator& Rotation)

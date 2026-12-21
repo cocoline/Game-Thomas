@@ -27,6 +27,8 @@ public:
 
 protected:
 	void BuildGround();
+	/** Cache les objets décoratifs hérités de la carte moteur (le cube sur la route devant le dépôt). */
+	void HideMapLeftovers();
 	/** Routes, trottoirs, marquages, lampadaires et panneaux d'un quartier. */
 	void BuildDistrict(int32 District);
 	void BuildVegetation();
@@ -43,6 +45,8 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkyAtmosphereComponent> Atmosphere;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UExponentialHeightFogComponent> Fog;
+	/** Nuages low poly qui dérivent dans le ciel. */
+	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Clouds;
 
 	int32 BuiltDistricts = 0;
 	bool bHasPark = false;

@@ -152,6 +152,13 @@ vous bloquez la route. Bancs, jardinières, abribus, un square avec fontaine et 
 Chaque nouveau quartier débloqué arrive avec ses habitants et sa circulation. (Ces éléments sont décoratifs :
 ils ne bloquent pas le camion.)
 
+### Style low poly
+Tout le décor est en style low poly : sphères, cylindres et cônes sont remplacés à l'exécution par des
+versions à facettes (ombrage plat) générées par le code, avec une palette plus vive et une lumière chaude.
+Sapins à étages, feuillus en grappes (quelques-uns aux couleurs d'automne), rochers et buissons à facettes,
+nuages qui dérivent et montagnes enneigées à l'horizon. Le bon de livraison affiche de vraies étoiles dorées
+qui apparaissent une à une (demi-étoiles comprises).
+
 ### Confort
 - L'objet porté devient **semi-transparent** pour voir où le poser.
 - **Musiques et sons** générés par le jeu (outils, moteur, chocs, livraisons, montée de niveau…).

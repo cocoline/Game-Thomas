@@ -19,6 +19,16 @@ class UTextRenderComponent;
 namespace LivreurStatics
 {
 	UStaticMesh* GetShapeMesh(EShape Shape);
+
+	/**
+	 * Style low poly : version à facettes (ombrage plat) des formes rondes, générée une seule fois à l'exécution.
+	 * Mêmes dimensions que les formes du moteur (100 cm, centrées). Le cube est déjà low poly.
+	 */
+	UStaticMesh* GetLowPolyMesh(EShape Shape);
+	/** Remplace la forme ronde d'un composant par sa version low poly (appelé automatiquement par SetColor). */
+	void ApplyLowPoly(UStaticMeshComponent* Comp);
+	/** Palette du style low poly : couleurs un peu plus vives et lumineuses. */
+	FLinearColor Stylize(const FLinearColor& Color);
 	UMaterialInterface* GetBaseMaterial();
 
 	/** Applique une couleur via un Material Instance Dynamic (paramètre "Color" de BasicShapeMaterial). */
