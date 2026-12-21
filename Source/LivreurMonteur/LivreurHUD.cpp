@@ -25,6 +25,34 @@ namespace
 	const FLinearColor HudGood(0.4f, 1.f, 0.5f);
 	const FLinearColor HudBad(1.f, 0.35f, 0.3f);
 
+	/** Flèche pleine (triangle + tige) pointant vers Dir : 0 haut, 1 droite, 2 bas, 3 gauche. */
+	void HudDrawArrow(UCanvas* Canvas, const FVector2D& C, float S, int32 Dir, const FLinearColor& Color)
+	{
+		if (!Canvas)
+		{
+			return;
+		}
+		const float Ang = FMath::DegreesToRadians(-90.f + 90.f * Dir);
+		const FVector2D F(FMath::Cos(Ang), FMath::Sin(Ang));
+		const FVector2D Rt(-F.Y, F.X);
+		auto Tri = [&Color](const FVector2D& A, const FVector2D& B, const FVector2D& D)
+		{
+			FCanvasUVTri T;
+			T.V0_Pos = A; T.V1_Pos = B; T.V2_Pos = D;
+			T.V0_Color = Color; T.V1_Color = Color; T.V2_Color = Color;
+			return T;
+		};
+		TArray<FCanvasUVTri> Tris;
+		// Pointe
+		Tris.Add(Tri(C + F * S, C + Rt * S * 0.8f, C - Rt * S * 0.8f));
+		// Tige
+		const FVector2D A = C + Rt * S * 0.32f, B = C - Rt * S * 0.32f;
+		const FVector2D A2 = A - F * S * 0.9f, B2 = B - F * S * 0.9f;
+		Tris.Add(Tri(A, B, B2));
+		Tris.Add(Tri(A, B2, A2));
+		Canvas->K2_DrawTriangle(nullptr, Tris);
+	}
+
 	/**
 	 * Dessine une étoile à 5 branches pleine (éventail de 10 triangles).
 	 * Fill : 1 = étoile entière, 0.5 = moitié gauche seulement.
@@ -245,6 +273,12 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 		DrawRect(bFocus ? HudOrange : FLinearColor(1.f, 1.f, 1.f, 0.8f), CX - R, CY - R, R * 2.f, R * 2.f);
 	}
 
+	if (Char->IsInMiniGame())
+	{
+		DrawMiniGame(Char);
+		return;
+	}
+
 	UFont* Medium = HudMedium();
 	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
 	auto Adapt = [PC](const FText& T) { return PC ? PC->AdaptPrompt(T.ToString()) : T.ToString(); };
@@ -271,6 +305,130 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 		Panel(CX - W * 0.5f, Y, W, H, FLinearColor(0.f, 0.f, 0.f, 0.6f));
 		DrawRect(HudOrange, CX - W * 0.5f + 2.f, Y + 2.f, (W - 4.f) * Progress, H - 4.f);
 	}
+}
+
+void ALivreurHUD::DrawMiniGame(ALivreurCharacter* Char)
+{
+	const FLivreurMiniGameState& M = Char->GetMiniGame();
+	const ALivreurPlayerController* PC = Cast<ALivreurPlayerController>(GetOwningPlayerController());
+	const bool bPad = PC && PC->IsUsingGamepad();
+	UFont* Small = HudSmall();
+	UFont* Medium = HudMedium();
+	const FLinearColor Green(0.3f, 0.95f, 0.4f);
+	const FLinearColor Track(0.12f, 0.13f, 0.16f, 1.f);
+
+	const float W = 560.f * UI;
+	const float H = 200.f * UI;
+	const float CX = Canvas->ClipX * 0.5f;
+	const float X = CX - W * 0.5f;
+	const float Y = Canvas->ClipY * 0.5f + 50.f * UI;
+	const bool bError = M.Time - M.ErrorAt < 0.3f;
+	const bool bGood = M.Time - M.GoodAt < 0.2f;
+	Panel(X, Y, W, H, FLinearColor(0.02f, 0.02f, 0.05f, 0.82f));
+	DrawRect(bError ? HudBad : (bGood ? Green : HudOrange), X, Y, W, 4.f * UI);
+
+	FString Title, Help;
+	switch (M.Kind)
+	{
+	case ELivreurMiniGame::Equilibre:
+		Title = TEXT("AJUSTER LA PIÈCE");
+		Help = bPad ? TEXT("Maintenez RT pour pousser, relâchez pour revenir : restez dans la zone verte")
+			: TEXT("Maintenez le clic gauche pour pousser, relâchez pour revenir : restez dans la zone verte");
+		break;
+	case ELivreurMiniGame::Vissage:
+		Title = TEXT("VISSER");
+		Help = bPad ? TEXT("Faites tourner le stick droit en cercles") : TEXT("Faites des cercles avec la souris");
+		break;
+	case ELivreurMiniGame::Sequence:
+		Title = Char->GetTool() == ELivreurTool::Cutter ? TEXT("DÉCOUPER") : TEXT("SERRER EN CROIX");
+		Help = bPad ? TEXT("Reproduisez les directions avec le stick gauche") : TEXT("Reproduisez les directions avec Z Q S D (ou les flèches)");
+		break;
+	case ELivreurMiniGame::Frappe:
+		Title = TEXT("FRAPPER");
+		Help = bPad ? TEXT("Appuyez sur RT quand l'aiguille est dans la zone verte") : TEXT("Cliquez quand l'aiguille est dans la zone verte");
+		break;
+	default:
+		break;
+	}
+	Text(FString::Printf(TEXT("%s — %s"), *Title, *M.StepText), CX, Y + 12.f * UI, HudOrange, Medium, 1.f, true);
+	Text(Help, CX, Y + 40.f * UI, HudSoft, Small, 1.f, true);
+
+	const float GX = X + 40.f * UI;
+	const float GW = W - 80.f * UI;
+	const float GY = Y + 78.f * UI;
+	switch (M.Kind)
+	{
+	case ELivreurMiniGame::Equilibre:
+	case ELivreurMiniGame::Frappe:
+	{
+		const float BarH = 34.f * UI;
+		DrawRect(Track, GX, GY, GW, BarH);
+		const float ZoneX = GX + (M.ZoneCenter - M.ZoneHalf) * GW;
+		DrawRect(FLinearColor(Green.R, Green.G, Green.B, 0.75f), ZoneX, GY, M.ZoneHalf * 2.f * GW, BarH);
+		const float CursorX = GX + M.Cursor * GW;
+		if (M.Kind == ELivreurMiniGame::Equilibre)
+		{
+			// La pièce : un bloc couleur bois
+			DrawRect(FLinearColor(0.85f, 0.6f, 0.32f), CursorX - 9.f * UI, GY - 6.f * UI, 18.f * UI, BarH + 12.f * UI);
+		}
+		else
+		{
+			DrawRect(FLinearColor::White, CursorX - 2.f * UI, GY - 8.f * UI, 4.f * UI, BarH + 16.f * UI);
+			for (int32 i = 0; i < M.HitsNeeded; ++i)
+			{
+				const float S = 16.f * UI;
+				const float SX = CX - (M.HitsNeeded * (S + 8.f * UI)) * 0.5f + i * (S + 8.f * UI);
+				DrawRect(i < M.Hits ? Green : Track, SX, GY + BarH + 14.f * UI, S, S);
+			}
+		}
+		break;
+	}
+	case ELivreurMiniGame::Vissage:
+	{
+		// Tête de vis qui tourne avec le mouvement, entourée d'un anneau de progression
+		const FVector2D C(CX, GY + 36.f * UI);
+		const float R = 36.f * UI;
+		const int32 Dots = 24;
+		for (int32 i = 0; i < Dots; ++i)
+		{
+			const float A = 2.f * PI * i / Dots - PI * 0.5f;
+			const bool bLit = (float)i / Dots < M.Progress;
+			const FVector2D P = C + FVector2D(FMath::Cos(A), FMath::Sin(A)) * (R + 14.f * UI);
+			DrawRect(bLit ? Green : Track, P.X - 4.f * UI, P.Y - 4.f * UI, 8.f * UI, 8.f * UI);
+		}
+		const float Spin = M.Accum;
+		const FVector2D D1(FMath::Cos(Spin), FMath::Sin(Spin));
+		const FVector2D D2(-D1.Y, D1.X);
+		DrawRect(FLinearColor(0.7f, 0.72f, 0.78f), C.X - R * 0.7f, C.Y - R * 0.7f, R * 1.4f, R * 1.4f);
+		Canvas->K2_DrawLine(C - D1 * R * 0.6f, C + D1 * R * 0.6f, 6.f * UI, FLinearColor(0.15f, 0.15f, 0.18f));
+		Canvas->K2_DrawLine(C - D2 * R * 0.6f, C + D2 * R * 0.6f, 6.f * UI, FLinearColor(0.15f, 0.15f, 0.18f));
+		break;
+	}
+	case ELivreurMiniGame::Sequence:
+	{
+		const int32 N = M.Sequence.Num();
+		const float Step = 70.f * UI;
+		const float StartX = CX - Step * (N - 1) * 0.5f;
+		for (int32 i = 0; i < N; ++i)
+		{
+			FLinearColor Col = FLinearColor(0.35f, 0.36f, 0.42f);
+			if (i < M.SeqIndex) { Col = Green; }
+			else if (i == M.SeqIndex) { Col = bError ? HudBad : HudOrange * (0.8f + 0.2f * FMath::Sin(M.Time * 10.f)); }
+			const FVector2D C(StartX + Step * i, GY + 30.f * UI);
+			DrawRect(Track, C.X - 28.f * UI, C.Y - 28.f * UI, 56.f * UI, 56.f * UI);
+			HudDrawArrow(Canvas, C, 20.f * UI, M.Sequence[i], Col);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+
+	// Progression et sortie
+	const float PY = Y + H - 44.f * UI;
+	DrawRect(Track, GX, PY, GW, 10.f * UI);
+	DrawRect(HudOrange, GX, PY, GW * FMath::Clamp(M.Progress, 0.f, 1.f), 10.f * UI);
+	Text(bPad ? TEXT("X : abandonner") : TEXT("E : abandonner"), CX, PY + 16.f * UI, HudSoft, Small, 0.9f, true);
 }
 
 void ALivreurHUD::DrawToolbar(ALivreurCharacter* Char)

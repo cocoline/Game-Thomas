@@ -417,7 +417,9 @@ FString ALivreurPlayerController::AdaptPrompt(const FString& Text) const
 	Out.ReplaceInline(TEXT("Z/S : avancer/reculer    Q/D : tourner    Espace : frein à main"),
 		TEXT("Stick G : avancer/reculer/tourner    A : frein à main"));
 	Out.ReplaceInline(TEXT("Clic gauche (maintenir)"), TEXT("RT (maintenir)"));
+	Out.ReplaceInline(TEXT("Clic gauche"), TEXT("RT"));
 	Out.ReplaceInline(TEXT("(1-5) et maintenez le clic gauche"), TEXT("(LB / RB) et maintenez RT"));
+	Out.ReplaceInline(TEXT("(1-5) et cliquez"), TEXT("(LB / RB) et appuyez sur RT"));
 	Out.ReplaceInline(TEXT("R : Pivoter"), TEXT("B : Pivoter"));
 	if (Out.StartsWith(TEXT("E : ")))
 	{

@@ -60,6 +60,7 @@ public:
 
 	virtual FText GetInfoText(const ALivreurCharacter* By, const UPrimitiveComponent* Comp) const override;
 	virtual bool GetUseInfo(const ALivreurCharacter* By, ELivreurTool Tool, FText& OutText, float& OutDuration) const override;
+	virtual bool UsesMiniGame() const override { return true; }
 	virtual void Use(ALivreurCharacter* By, ELivreurTool Tool) override;
 
 protected:
