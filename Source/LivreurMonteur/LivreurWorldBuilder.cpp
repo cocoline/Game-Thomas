@@ -12,6 +12,11 @@
 #include "Engine/CollisionProfile.h"
 #include "LivreurAmbience.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/Brush.h"
+#include "Engine/Level.h"
+#include "Components/ModelComponent.h"
+#include "GameFramework/WorldSettings.h"
+#include "GameFramework/Volume.h"
 #include "EngineUtils.h"
 
 namespace
@@ -101,19 +106,66 @@ void ALivreurWorldBuilder::BeginPlay()
 
 void ALivreurWorldBuilder::HideMapLeftovers()
 {
-	// Toute la ville est générée par le code : aucun AStaticMeshActor n'est jamais créé par le jeu.
-	// Ceux qui existent viennent de la carte moteur chargée (ex. un cube posé à l'origine,
-	// c'est-à-dire sur la route juste devant le dépôt) : on les cache et on retire leur collision.
-	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	// Toute la ville est générée par le code. Tout ce qui a été chargé avec la carte moteur
+	// (cube BSP, meshes, brushes...) se trouve à l'origine, c'est-à-dire sur la route juste devant
+	// le dépôt : on le cache et on lui retire sa collision. Les acteurs créés par le jeu n'ont
+	// jamais le drapeau RF_WasLoaded, ils ne sont donc pas touchés.
+	UWorld* World = GetWorld();
+	if (!World)
 	{
-		AStaticMeshActor* Leftover = *It;
-		if (!Leftover || Leftover->IsActorBeingDestroyed())
+		return;
+	}
+	int32 Hidden = 0;
+	auto HidePrimitive = [&Hidden](UPrimitiveComponent* Prim)
+	{
+		if (!Prim)
+		{
+			return;
+		}
+		if (Prim->IsVisible())
+		{
+			++Hidden;
+		}
+		Prim->SetVisibility(false, true);
+		Prim->SetHiddenInGame(true, true);
+		Prim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	};
+
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		AActor* Leftover = *It;
+		if (!Leftover || Leftover == this || Leftover->IsA<AWorldSettings>() || Leftover->IsA<AVolume>())
 		{
 			continue;
 		}
+		const bool bFromMap = Leftover->HasAnyFlags(RF_WasLoaded) || Leftover->IsA<AStaticMeshActor>() || Leftover->IsA<ABrush>();
+		if (!bFromMap)
+		{
+			continue;
+		}
+		TInlineComponentArray<UPrimitiveComponent*> Prims(Leftover);
+		for (UPrimitiveComponent* Prim : Prims)
+		{
+			HidePrimitive(Prim);
+		}
 		Leftover->SetActorHiddenInGame(true);
 		Leftover->SetActorEnableCollision(false);
+		UE_LOG(LogTemp, Log, TEXT("Meubl'Express : objet de la carte moteur cache : %s (%s)"), *Leftover->GetName(), *Leftover->GetClass()->GetName());
 	}
+
+	// Géométrie BSP de la carte (les "cubes" de brosses sont dessinés par le niveau lui-même)
+	for (ULevel* Level : World->GetLevels())
+	{
+		if (!Level)
+		{
+			continue;
+		}
+		for (UModelComponent* Model : Level->ModelComponents)
+		{
+			HidePrimitive(Model);
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("Meubl'Express : %d element(s) de la carte moteur caches"), Hidden);
 }
 
 void ALivreurWorldBuilder::Tick(float DeltaSeconds)

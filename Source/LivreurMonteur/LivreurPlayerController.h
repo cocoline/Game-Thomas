@@ -41,6 +41,9 @@ public:
 	/** Remplace les touches clavier/souris d'une invite par les boutons manette si besoin. */
 	FString AdaptPrompt(const FString& Text) const;
 
+	/** Commande console « QuoiCa » : affiche le nom de l'objet visé (aide pour signaler un objet bizarre). */
+	UFUNCTION(Exec) void QuoiCa();
+
 	UFUNCTION(Server, Reliable) void ServerSetAppearance(const FLivreurAppearance& Appearance);
 	UFUNCTION(Server, Reliable) void ServerAbandonContract();
 	UFUNCTION(Server, Reliable) void ServerResetTruck();

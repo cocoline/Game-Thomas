@@ -19,6 +19,9 @@
 #include "Widgets/SWeakWidget.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
 
 void ALivreurPlayerController::EnsureInputCreated()
 {
@@ -422,4 +425,36 @@ FString ALivreurPlayerController::AdaptPrompt(const FString& Text) const
 	}
 	Out.ReplaceInline(TEXT("    E : "), TEXT("    X : "));
 	return Out;
+}
+
+void ALivreurPlayerController::QuoiCa()
+{
+	FVector ViewLoc;
+	FRotator ViewRot;
+	GetPlayerViewPoint(ViewLoc, ViewRot);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(LivreurQuoiCa), true, GetPawn());
+	FHitResult Hit;
+	FString Msg = TEXT("QuoiCa : rien sous le viseur (ou objet sans collision).");
+	if (GetWorld() && GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewRot.Vector() * 8000.f, ECC_Visibility, Params))
+	{
+		const AActor* HitActor = Hit.GetActor();
+		const UPrimitiveComponent* Comp = Hit.GetComponent();
+		const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(Comp);
+		Msg = FString::Printf(TEXT("QuoiCa : acteur %s (classe %s) | composant %s | mesh %s | position %s"),
+			HitActor ? *HitActor->GetName() : TEXT("aucun"),
+			HitActor ? *HitActor->GetClass()->GetName() : TEXT("-"),
+			Comp ? *Comp->GetName() : TEXT("-"),
+			(SMC && SMC->GetStaticMesh()) ? *SMC->GetStaticMesh()->GetName() : TEXT("-"),
+			*Hit.ImpactPoint.ToCompactString());
+	}
+	UE_LOG(LogTemp, Warning, TEXT("%s"), *Msg);
+	ClientMessage(Msg);
+	if (ALivreurHUD* LHUD = Cast<ALivreurHUD>(GetHUD()))
+	{
+		LHUD->AddNotification(Msg, FLinearColor::Yellow);
+	}
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 20.f, FColor::Yellow, Msg);
+	}
 }
