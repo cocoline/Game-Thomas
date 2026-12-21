@@ -137,7 +137,8 @@ namespace
 		}
 
 		UStaticMesh* Mesh = NewObject<UStaticMesh>(GetTransientPackage(), FName(Name), RF_Transient);
-		Mesh->GetStaticMaterials().Add(FStaticMaterial(LivreurStatics::GetBaseMaterial(), FName(TEXT("Base")), FName(TEXT("Base"))));
+		// Constructeur à 2 arguments : le 3e (nom importé) n'existe que dans l'éditeur, pas dans le jeu empaqueté.
+		Mesh->GetStaticMaterials().Add(FStaticMaterial(LivreurStatics::GetBaseMaterial(), FName(TEXT("Base"))));
 		UStaticMesh::FBuildMeshDescriptionsParams Params;
 		Params.bBuildSimpleCollision = true;
 		Params.bFastBuild = true;
