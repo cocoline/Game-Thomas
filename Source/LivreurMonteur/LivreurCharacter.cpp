@@ -202,7 +202,6 @@ void ALivreurCharacter::Tick(float DeltaSeconds)
 	{
 		UpdateFocus();
 		UpdateUseHold(DeltaSeconds);
-		UpdateMiniGame(DeltaSeconds);
 		UpdateFirstPersonVisuals(DeltaSeconds);
 	}
 	else if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
@@ -265,7 +264,7 @@ void ALivreurCharacter::UpdateFocus()
 		float Duration = 0.f;
 		if (!Carried && I->GetUseInfo(this, CurrentTool, UseText, Duration) && Duration > 0.f)
 		{
-			UsePrompt = FText::FromString(FString::Printf(I->UsesMiniGame() ? TEXT("Clic gauche [%s] : %s") : TEXT("Clic gauche (maintenir) [%s] : %s"),
+			UsePrompt = FText::FromString(FString::Printf(TEXT("Clic gauche (maintenir) [%s] : %s"),
 				*LivreurData::GetToolName(CurrentTool), *UseText.ToString()));
 		}
 	}
@@ -320,12 +319,6 @@ void ALivreurCharacter::UpdateUseHold(float DeltaSeconds)
 		ToolSoundTimer = Period;
 		LivreurAudio::Play(this, Sound, Target->GetActorLocation(), false, 0.7f, FMath::FRandRange(0.95f, 1.05f));
 	}
-	if (I->UsesMiniGame())
-	{
-		// Le montage passe par un mini-jeu, pas par la jauge de maintien.
-		UseElapsed = 0.f;
-		return;
-	}
 	if (UseElapsed >= UseDuration)
 	{
 		ServerUse(Target, CurrentTool);
@@ -353,7 +346,7 @@ void ALivreurCharacter::UpdateFirstPersonVisuals(float DeltaSeconds)
 {
 	const bool bCarry = Carried != nullptr;
 	const bool bSeated = Seat.Truck != nullptr;
-	const bool bWorking = (bUseHeld && UseTarget.IsValid() && UseElapsed > 0.f) || IsInMiniGame();
+	const bool bWorking = bUseHeld && UseTarget.IsValid() && UseElapsed > 0.f;
 	ToolAnimTime += DeltaSeconds * (bWorking ? 14.f : 2.f);
 
 	FVector RigOffset = FVector::ZeroVector;
@@ -612,11 +605,6 @@ void ALivreurCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 void ALivreurCharacter::Input_Move(const FInputActionValue& Value)
 {
 	const FVector2D V = Value.Get<FVector2D>();
-	if (IsInMiniGame())
-	{
-		MiniGameMove(V);
-		return;
-	}
 	if (Seat.Truck)
 	{
 		if (IsDriving())
@@ -635,7 +623,6 @@ void ALivreurCharacter::Input_Move(const FInputActionValue& Value)
 
 void ALivreurCharacter::Input_MoveStop(const FInputActionValue& Value)
 {
-	Mini.bMoveLatched = false;
 	if (IsDriving())
 	{
 		Seat.Truck->SetDriverInput(0.f, 0.f);
@@ -645,12 +632,6 @@ void ALivreurCharacter::Input_MoveStop(const FInputActionValue& Value)
 void ALivreurCharacter::Input_Look(const FInputActionValue& Value)
 {
 	const FVector2D V = Value.Get<FVector2D>();
-	if (IsInMiniGame())
-	{
-		// La vue reste fixée sur le meuble pendant l'exercice
-		MiniGameRotate(V);
-		return;
-	}
 	AddControllerYawInput(V.X);
 	AddControllerPitchInput(V.Y);
 }
@@ -660,11 +641,6 @@ void ALivreurCharacter::Input_LookStick(const FInputActionValue& Value)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)
 	{
-		return;
-	}
-	if (IsInMiniGame())
-	{
-		MiniGameRotate(Value.Get<FVector2D>());
 		return;
 	}
 	// Vitesse en degrés par seconde, indépendante des images/seconde.
@@ -724,11 +700,6 @@ void ALivreurCharacter::Input_SprintStop()
 
 void ALivreurCharacter::Input_Interact()
 {
-	if (IsInMiniGame())
-	{
-		EndMiniGame(false); // E : abandonner l'exercice en cours
-		return;
-	}
 	if (Seat.Truck)
 	{
 		ServerInteract(nullptr, nullptr);
@@ -748,11 +719,6 @@ void ALivreurCharacter::Input_Interact()
 
 void ALivreurCharacter::Input_UseStart()
 {
-	if (IsInMiniGame())
-	{
-		MiniGameClick();
-		return;
-	}
 	// Clic gauche : action d'outil si la cible en propose une (ouvrir, monter),
 	// sinon il fait la même chose que E (prendre, poser, charger, tableau, client...).
 	if (!Seat.Truck && !Carried)
@@ -763,11 +729,6 @@ void ALivreurCharacter::Input_UseStart()
 			float Duration = 0.f;
 			if (I->GetUseInfo(this, CurrentTool, UseText, Duration) && Duration > 0.f)
 			{
-				if (I->UsesMiniGame())
-				{
-					StartMiniGame(FocusActor.Get(), UseText.ToString());
-					return;
-				}
 				bUseHeld = true;
 				UseElapsed = 0.f;
 				return;
@@ -784,7 +745,6 @@ void ALivreurCharacter::Input_UseStart()
 
 void ALivreurCharacter::Input_UseStop()
 {
-	Mini.bHold = false;
 	bUseHeld = false;
 	UseElapsed = 0.f;
 	UseTarget.Reset();
@@ -824,10 +784,6 @@ void ALivreurCharacter::SelectTool(ELivreurTool Tool)
 	}
 	CurrentTool = Tool;
 	UseElapsed = 0.f;
-	if (IsInMiniGame())
-	{
-		EndMiniGame(false); // changer d'outil interrompt l'exercice
-	}
 	UpdateToolMeshes();
 	if (!HasAuthority())
 	{

@@ -668,8 +668,6 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeHelpPage()
 		"5. Montez chaque meuble étape par étape. Lisez la consigne et choisissez le BON outil :\n"
 		"     vis cruciformes / charnières -> Tournevis      six pans / hexagonal -> Clé Allen\n"
 		"     chevilles / clous / tapoter -> Marteau           emboîter / poser / clipser -> Mains\n"
-		"   Cliquez sur le kit : chaque outil a son exercice. Mains : garder la pièce dans la zone verte (maintenir/relâcher).\n"
-		"   Tournevis : cercles à la souris. Clé Allen / cutter : suite de directions (ZQSD). Marteau : frapper dans le vert.\n"
 		"6. Portez le meuble monté sur son contour au sol (R pour pivoter), puis faites signer le bon de livraison au client.\n\n"
 		"LES CLIENTS EXIGEANTS\n"
 		"Ponctuel : respectez le délai.   Soigneux : pas de choc en camion.\n"

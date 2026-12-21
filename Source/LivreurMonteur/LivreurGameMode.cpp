@@ -806,7 +806,7 @@ void ALivreurGameMode::UnboxCarton(ACartonActor* Carton, ALivreurCharacter* By)
 	{
 		if (Kit->IsReadyToAssemble())
 		{
-			By->NotifyOwner(FString::Printf(TEXT("Kit %s prêt : choisissez le bon outil (1-5) et cliquez pour lancer l'exercice de montage."), *Def->Name), ColInfo);
+			By->NotifyOwner(FString::Printf(TEXT("Kit %s prêt : choisissez le bon outil (1-5) et maintenez le clic gauche."), *Def->Name), ColInfo);
 		}
 		else
 		{

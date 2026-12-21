@@ -56,7 +56,7 @@ de `/Engine/BasicShapes` et de la carte `Entry`.
 | Courir | Maj gauche |
 | Sauter / frein à main (camion) | Espace |
 | Interagir (prendre, poser, charger, monter dans le camion, parler au client, tableau des commandes) | E |
-| Utiliser l'outil (ouvrir : maintenir ; monter : exercice) — sinon, même effet que E | Clic gauche |
+| Utiliser l'outil (maintenir) — sinon, même effet que E | Clic gauche |
 | Pivoter l'objet porté | R ou clic droit |
 | Outils : Mains, Cutter, Tournevis, Clé Allen, Marteau | 1–5 (rangée du haut AZERTY ou pavé numérique), molette |
 | Aide | F1 ou H |
@@ -73,7 +73,7 @@ En camion : ZQSD pour accélérer / freiner / tourner, E pour descendre.
 | Courir | L3 (clic stick gauche) | L3 |
 | Sauter / frein à main | A | Croix |
 | Interagir | X | Carré |
-| Utiliser l'outil (ouvrir : maintenir ; monter : exercice) — sinon, interagir | RT | R2 |
+| Utiliser l'outil (maintenir) — sinon, interagir | RT | R2 |
 | Pivoter l'objet porté | B ou LT | Rond ou L2 |
 | Outil suivant / précédent | RB / LB ou croix droite / gauche | R1 / L1 |
 | Mains / Cutter | Croix haut / bas | Croix haut / bas |
@@ -103,17 +103,6 @@ Les invites à l'écran (actions, aide F1, barre d'outils) s'adaptent automatiqu
    - « chevilles », « clous », « tapoter » → **Marteau**
    - « emboîter », « poser », « clipser » → **Mains**
    Un mauvais outil = une erreur comptée dans l'évaluation.
-   Visez le kit et cliquez : chaque étape se joue avec un **exercice d'adresse** propre à l'outil en main
-   (le jeu ne vous dit pas si c'est le bon outil, à vous de lire la consigne) :
-   | Outil | Exercice |
-   |---|---|
-   | Mains | **Ajuster la pièce** : maintenez / relâchez le clic pour garder la pièce dans la zone verte qui bouge |
-   | Tournevis | **Visser** : faites des cercles avec la souris (ou le stick droit) |
-   | Clé Allen | **Serrer en croix** : reproduisez la suite de directions avec Z Q S D / flèches (stick gauche) |
-   | Cutter | **Découper** : même principe, suite de directions |
-   | Marteau | **Frapper** : cliquez quand l'aiguille passe dans la zone verte (2 à 3 coups) |
-   Une erreur de direction fait recommencer la suite ; un coup raté ne compte pas. E (X à la manette)
-   abandonne l'exercice. Les outils améliorés à l'établi rendent les exercices plus courts et plus tolérants.
 6. **Placement** — Portez le meuble monté sur un des contours au sol de la maison. Il s'aimante, sauf chez les
    clients *Maniaques* où la précision de placement est notée.
 7. **Emballages et tri** — Chaque carton ouvert laisse **un tas de carton** (cartons aplatis) et **un tas de

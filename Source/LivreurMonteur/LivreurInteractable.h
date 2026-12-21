@@ -40,7 +40,4 @@ public:
 
 	/** Exécuté sur le serveur quand la jauge d'action est remplie. */
 	virtual void Use(ALivreurCharacter* By, ELivreurTool Tool) {}
-
-	/** true : l'action se fait par un mini-jeu d'adresse (dépend de l'outil) au lieu d'un simple maintien. */
-	virtual bool UsesMiniGame() const { return false; }
 };

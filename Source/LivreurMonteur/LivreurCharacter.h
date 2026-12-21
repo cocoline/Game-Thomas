@@ -23,48 +23,6 @@ struct FLivreurSeatInfo
 	UPROPERTY() int32 Seat = -1; // 0 conducteur, 1 passager
 };
 
-/** Mini-jeux de montage : chaque outil a son propre exercice d'adresse. */
-enum class ELivreurMiniGame : uint8
-{
-	None,
-	Equilibre,   // Mains : garder la pièce alignée (maintenir / relâcher le clic)
-	Vissage,     // Tournevis : tourner la souris ou le stick droit en cercles
-	Sequence,    // Clé Allen et cutter : enchaîner les directions affichées
-	Frappe       // Marteau : frapper quand l'aiguille est dans la zone verte
-};
-
-/** Etat local du mini-jeu en cours (joueur local uniquement, lu par le HUD). */
-struct FLivreurMiniGameState
-{
-	ELivreurMiniGame Kind = ELivreurMiniGame::None;
-	TWeakObjectPtr<AActor> Target;
-	FString StepText;
-	float Time = 0.f;
-	float Progress = 0.f;
-	/** Equilibre : position de la pièce ; Frappe : position de l'aiguille (0..1). */
-	float Cursor = 0.f;
-	float CursorVel = 0.f;
-	float ZoneCenter = 0.5f;
-	float ZoneHalf = 0.1f;
-	float Speed = 1.f;
-	int32 Hits = 0;
-	int32 HitsNeeded = 3;
-	/** Séquence : 0 haut, 1 droite, 2 bas, 3 gauche. */
-	TArray<uint8> Sequence;
-	int32 SeqIndex = 0;
-	/** Vissage : rotation cumulée (radians) et nécessaire. */
-	float Accum = 0.f;
-	float Needed = 1.f;
-	float LastAngle = 0.f;
-	bool bHasAngle = false;
-	bool bHold = false;
-	bool bMoveLatched = false;
-	/** Instants (Time) de la dernière erreur / réussite, pour les flashs du HUD. */
-	float ErrorAt = -10.f;
-	float GoodAt = -10.f;
-	float SoundTimer = 0.f;
-};
-
 /** Livreur-monteur jouable en vue à la première personne. */
 UCLASS()
 class LIVREURMONTEUR_API ALivreurCharacter : public ACharacter
@@ -97,8 +55,6 @@ public:
 	const FText& GetUsePrompt() const { return UsePrompt; }
 	const FText& GetInfoPrompt() const { return InfoPrompt; }
 	float GetHoldProgress() const;
-	const FLivreurMiniGameState& GetMiniGame() const { return Mini; }
-	bool IsInMiniGame() const { return Mini.Kind != ELivreurMiniGame::None; }
 
 	// ---- Actions serveur (appelées par les acteurs du jeu) ----
 	void Server_PickUp(ACarryableActor* Item);
@@ -144,15 +100,6 @@ protected:
 	void SelectTool(ELivreurTool Tool);
 	void UpdateFocus();
 	void UpdateUseHold(float DeltaSeconds);
-
-	// ---- Mini-jeux de montage (LivreurCharacterMiniGame.cpp) ----
-	void StartMiniGame(AActor* Target, const FString& StepText);
-	void UpdateMiniGame(float DeltaSeconds);
-	void EndMiniGame(bool bSuccess);
-	void MiniGameClick();
-	void MiniGameMove(const FVector2D& V);
-	void MiniGameRotate(const FVector2D& V);
-	FLivreurMiniGameState Mini;
 	/** Durée d'action réduite par l'amélioration des outils. */
 	float GetToolTimeFactor() const;
 	void UpdateFirstPersonVisuals(float DeltaSeconds);

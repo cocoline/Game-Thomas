@@ -29,8 +29,6 @@ public:
 
 protected:
 	void DrawCrosshairAndPrompts(ALivreurCharacter* Char);
-	/** Panneau du mini-jeu de montage en cours (équilibre, vissage, séquence, frappe). */
-	void DrawMiniGame(ALivreurCharacter* Char);
 	void DrawToolbar(ALivreurCharacter* Char);
 	void DrawStatus(ALivreurGameState* GS);
 	void DrawContract(ALivreurGameState* GS);
