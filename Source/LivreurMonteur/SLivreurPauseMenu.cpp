@@ -36,9 +36,9 @@ void SLivreurPauseMenu::Construct(const FArguments& InArgs)
 			.WidthOverride(460.f)
 			[
 				SNew(SBorder)
-				.BorderImage(LivreurUI::WhiteBrush())
-				.BorderBackgroundColor(LivreurUI::PanelColor())
-				.Padding(FMargin(28.f))
+				.BorderImage(LivreurUI::PanelBrush())
+				.BorderBackgroundColor(FLinearColor::White)
+				.Padding(FMargin(30.f, 26.f))
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 4.f))
@@ -46,7 +46,11 @@ void SLivreurPauseMenu::Construct(const FArguments& InArgs)
 						SNew(STextBlock)
 						.Text(FText::FromString(TEXT("PAUSE")))
 						.Font(LivreurUI::Font(32, true))
-						.ColorAndOpacity(LivreurUI::Accent())
+						.ColorAndOpacity(FLinearColor::White)
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(FMargin(0.f, 2.f, 0.f, 10.f))
+					[
+						LivreurUI::AccentBar(90.f)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 14.f))
 					[

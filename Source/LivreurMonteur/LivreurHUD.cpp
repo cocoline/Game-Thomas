@@ -20,7 +20,7 @@
 
 namespace
 {
-	const FLinearColor HudOrange(1.f, 0.55f, 0.08f);
+	const FLinearColor HudOrange(1.f, 0.52f, 0.12f);
 	const FLinearColor HudSoft(0.85f, 0.88f, 0.95f);
 	const FLinearColor HudGood(0.4f, 1.f, 0.5f);
 	const FLinearColor HudBad(1.f, 0.35f, 0.3f);
@@ -190,7 +190,14 @@ void ALivreurHUD::Text(const FString& Str, float X, float Y, const FLinearColor&
 
 void ALivreurHUD::Panel(float X, float Y, float W, float H, const FLinearColor& Color)
 {
+	// Design : fond bleu nuit, ombre portée légère et liseré orange de la marque en haut des grands panneaux
+	const float Shadow = FMath::Max(2.f, 4.f * UI);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.25f * Color.A), X + Shadow, Y + Shadow, W, H);
 	DrawRect(Color, X, Y, W, H);
+	if (H > 40.f * UI && W > 120.f * UI)
+	{
+		DrawRect(FLinearColor(1.f, 0.45f, 0.1f, 0.9f * FMath::Min(1.f, Color.A + 0.3f)), X, Y, W, FMath::Max(2.f, 3.f * UI));
+	}
 }
 
 void ALivreurHUD::DrawHUD()
@@ -268,7 +275,7 @@ void ALivreurHUD::DrawCrosshairAndPrompts(ALivreurCharacter* Char)
 	if (Progress > 0.f)
 	{
 		const float W = 320.f * UI, H = 14.f * UI;
-		Panel(CX - W * 0.5f, Y, W, H, FLinearColor(0.f, 0.f, 0.f, 0.6f));
+		Panel(CX - W * 0.5f, Y, W, H, FLinearColor(0.02f, 0.035f, 0.075f, 0.6f));
 		DrawRect(HudOrange, CX - W * 0.5f + 2.f, Y + 2.f, (W - 4.f) * Progress, H - 4.f);
 	}
 }
@@ -288,7 +295,7 @@ void ALivreurHUD::DrawToolbar(ALivreurCharacter* Char)
 	{
 		const bool bSel = (int32)Char->GetTool() == i;
 		const float X = X0 + i * (SlotW + Gap);
-		Panel(X, Y0, SlotW, SlotH, bSel ? FLinearColor(1.f, 0.5f, 0.05f, 0.85f) : FLinearColor(0.f, 0.f, 0.f, 0.55f));
+		Panel(X, Y0, SlotW, SlotH, bSel ? FLinearColor(1.f, 0.5f, 0.05f, 0.85f) : FLinearColor(0.02f, 0.035f, 0.075f, 0.55f));
 		if (!bPad)
 		{
 			Text(FString::FromInt(i + 1), X + 6.f * UI, Y0 + 4.f * UI, FLinearColor(1.f, 1.f, 1.f, 0.7f), Small, 1.f);
@@ -491,7 +498,7 @@ void ALivreurHUD::DrawNotifications()
 		const FString Shown = PC ? PC->AdaptPrompt(N.Text) : N.Text;
 		float TW = 0.f, TH = 0.f;
 		MeasureText(Shown, TW, TH, Medium, 0.9f);
-		Panel(14.f * UI, Y - 3.f * UI, TW + 20.f * UI, 26.f * UI, FLinearColor(0.f, 0.f, 0.f, 0.5f * Alpha));
+		Panel(14.f * UI, Y - 3.f * UI, TW + 20.f * UI, 26.f * UI, FLinearColor(0.02f, 0.035f, 0.075f, 0.5f * Alpha));
 		Text(Shown, 24.f * UI, Y, Col, Medium, 0.9f);
 		Y += 28.f * UI;
 	}
@@ -780,7 +787,7 @@ void ALivreurHUD::DrawGPS(ALivreurGameState* GS, ALivreurCharacter* Char)
 	}
 
 	// Fond et routes
-	Panel(MinX - 4.f * UI, MinY - 4.f * UI, Size + 8.f * UI, Size + 8.f * UI, FLinearColor(0.f, 0.f, 0.f, 0.6f));
+	Panel(MinX - 4.f * UI, MinY - 4.f * UI, Size + 8.f * UI, Size + 8.f * UI, FLinearColor(0.02f, 0.035f, 0.075f, 0.6f));
 	DrawRect(FLinearColor(0.16f, 0.26f, 0.14f, 0.85f), MinX, MinY, Size, Size);
 	const float RoadPx = FMath::Max(3.f, LivreurLayout::RoadWidth() * Scale);
 	for (const FLivreurRoad& R : LivreurLayout::GetRoads())
@@ -873,7 +880,7 @@ void ALivreurHUD::DrawGPS(ALivreurGameState* GS, ALivreurCharacter* Char)
 	const float PanelW = FMath::Max(Size + 8.f * UI, FMath::Max(W1, W2) + 20.f * UI);
 	const float PanelX = MaxX + 4.f * UI - PanelW;
 	const float PanelH = 58.f * UI;
-	Panel(PanelX, MinY - PanelH - 8.f * UI, PanelW, PanelH, FLinearColor(0.f, 0.f, 0.f, 0.72f));
+	Panel(PanelX, MinY - PanelH - 8.f * UI, PanelW, PanelH, FLinearColor(0.02f, 0.035f, 0.075f, 0.72f));
 	Text(Line1, PanelX + 10.f * UI, MinY - PanelH - 4.f * UI, FLinearColor(0.4f, 0.9f, 1.f), Medium, 0.95f);
 	Text(Line2, PanelX + 10.f * UI, MinY - PanelH + 24.f * UI, HudSoft, Small, 1.f);
 }

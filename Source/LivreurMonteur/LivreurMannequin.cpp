@@ -7,7 +7,7 @@
 void FMannequinParts::ForEachMesh(TFunctionRef<void(UStaticMeshComponent*)> Fn) const
 {
 	UStaticMeshComponent* All[] = { LegL, LegR, ShoeL, ShoeR, Torso, Belt, Logo, ArmL, ArmR, HandL, HandR, Head, EyeL, EyeR, HatMain, HatExtra, Accessory,
-		HairMain, HairBack, HairExtra, BrowL, BrowR, Mouth };
+		HairMain, HairBack, HairExtra, BrowL, BrowR, Mouth, EyeWhiteL, EyeWhiteR, Nose, EarL, EarR, Neck, Collar, StrapL, StrapR };
 	for (UStaticMeshComponent* C : All)
 	{
 		if (C)
@@ -80,6 +80,15 @@ void LivreurMannequin::Create(AActor* Owner, USceneComponent* Parent, FMannequin
 	P.BrowL = Mesh(TEXT("BrowL"), P.Root, EShape::Cube, FVector(13.5f, -6.f, MqHeadZ + 8.f), FVector(2.f, 8.f, 2.f));
 	P.BrowR = Mesh(TEXT("BrowR"), P.Root, EShape::Cube, FVector(13.5f, 6.f, MqHeadZ + 8.f), FVector(2.f, 8.f, 2.f));
 	P.Mouth = Mesh(TEXT("Mouth"), P.Root, EShape::Cube, FVector(14.f, 0.f, MqHeadZ - 7.f), FVector(2.f, 9.f, 2.f));
+	P.EyeWhiteL = Mesh(TEXT("EyeWhiteL"), P.Root, EShape::Sphere, FVector(12.f, -6.5f, MqHeadZ + 2.f), FVector(5.f, 9.f, 10.f));
+	P.EyeWhiteR = Mesh(TEXT("EyeWhiteR"), P.Root, EShape::Sphere, FVector(12.f, 6.5f, MqHeadZ + 2.f), FVector(5.f, 9.f, 10.f));
+	P.Nose = Mesh(TEXT("Nose"), P.Root, EShape::Sphere, FVector(15.f, 0.f, MqHeadZ - 2.f), FVector(6.f, 6.f, 7.f));
+	P.EarL = Mesh(TEXT("EarL"), P.Root, EShape::Sphere, FVector(0.f, -15.f, MqHeadZ), FVector(6.f, 5.f, 9.f));
+	P.EarR = Mesh(TEXT("EarR"), P.Root, EShape::Sphere, FVector(0.f, 15.f, MqHeadZ), FVector(6.f, 5.f, 9.f));
+	P.Neck = Mesh(TEXT("Neck"), P.Root, EShape::Cylindre, FVector(0.f, 0.f, 152.f), FVector(13.f, 13.f, 12.f));
+	P.Collar = Mesh(TEXT("Collar"), P.Root, EShape::Cylindre, FVector(0.f, 0.f, 149.f), FVector(22.f, 30.f, 5.f));
+	P.StrapL = Mesh(TEXT("StrapL"), P.Root, EShape::Cube, FVector(13.f, -11.f, 122.f), FVector(2.f, 6.f, 52.f));
+	P.StrapR = Mesh(TEXT("StrapR"), P.Root, EShape::Cube, FVector(13.f, 11.f, 122.f), FVector(2.f, 6.f, 52.f));
 }
 
 void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
@@ -103,20 +112,29 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 		TorsoY -= 6.f;
 		TorsoX -= 2.f;
 	}
-	ConfigureShape(P.Torso, EShape::Cube, FVector(0.f, 0.f, 120.f), FVector(TorsoX, TorsoY, 60.f));
+	// Design arrondi : torse ovale, membres cylindriques (à facettes en style low poly)
+	ConfigureShape(P.Torso, EShape::Cylindre, FVector(0.f, 0.f, 120.f), FVector(TorsoX + 4.f, TorsoY, 60.f));
 	const float BeltY = bFemme ? TorsoY + 8.f : TorsoY + 2.f;
-	ConfigureShape(P.Belt, EShape::Cube, FVector(0.f, 0.f, 92.f), FVector(TorsoX + 2.f, BeltY, bFemme ? 10.f : 6.f));
+	ConfigureShape(P.Belt, EShape::Cylindre, FVector(0.f, 0.f, 92.f), FVector(TorsoX + 6.f, BeltY, bFemme ? 10.f : 7.f));
 	const float HipY = bFemme ? 13.f : 12.f;
 	P.HipL->SetRelativeLocation(FVector(0.f, -HipY, MqHipZ));
 	P.HipR->SetRelativeLocation(FVector(0.f, HipY, MqHipZ));
 	const FVector LegSize = bFemme ? FVector(16.f, 15.f, 86.f) : FVector(18.f, 17.f, 86.f);
-	ConfigureShape(P.LegL, EShape::Cube, FVector(0.f, 0.f, -43.f), LegSize);
-	ConfigureShape(P.LegR, EShape::Cube, FVector(0.f, 0.f, -43.f), LegSize);
-	const FVector ArmSize = bFemme ? FVector(11.f, 11.f, 56.f) : FVector(13.f, 13.f, 58.f);
-	ConfigureShape(P.ArmL, EShape::Cube, FVector(0.f, 0.f, -ArmSize.Z * 0.5f), ArmSize);
-	ConfigureShape(P.ArmR, EShape::Cube, FVector(0.f, 0.f, -ArmSize.Z * 0.5f), ArmSize);
+	ConfigureShape(P.LegL, EShape::Cylindre, FVector(0.f, 0.f, -43.f), LegSize + FVector(2.f, 2.f, 0.f));
+	ConfigureShape(P.LegR, EShape::Cylindre, FVector(0.f, 0.f, -43.f), LegSize + FVector(2.f, 2.f, 0.f));
+	// Chaussures de sécurité arrondies
+	ConfigureShape(P.ShoeL, EShape::Sphere, FVector(6.f, 0.f, -84.f), FVector(32.f, 20.f, 13.f));
+	ConfigureShape(P.ShoeR, EShape::Sphere, FVector(6.f, 0.f, -84.f), FVector(32.f, 20.f, 13.f));
+	const FVector ArmSize = bFemme ? FVector(12.f, 12.f, 56.f) : FVector(14.f, 14.f, 58.f);
+	ConfigureShape(P.ArmL, EShape::Cylindre, FVector(0.f, 0.f, -ArmSize.Z * 0.5f), ArmSize);
+	ConfigureShape(P.ArmR, EShape::Cylindre, FVector(0.f, 0.f, -ArmSize.Z * 0.5f), ArmSize);
 	ConfigureShape(P.Head, EShape::Sphere, FVector(0.f, 0.f, MqHeadZ), bFemme ? FVector(28.f, 28.f, 31.f) : FVector(30.f, 30.f, 32.f));
-	ConfigureShape(P.Logo, EShape::Cube, FVector(TorsoX * 0.5f + 0.5f, TorsoY * 0.2f, 132.f), FVector(1.f, 12.f, 8.f));
+	ConfigureShape(P.Logo, EShape::Cube, FVector((TorsoX + 4.f) * 0.5f, 0.f, 128.f), FVector(4.f, 12.f, 9.f));
+	// Salopette : bretelles de la couleur du pantalon, col blanc, cou
+	const float FrontX = (TorsoX + 4.f) * 0.5f - 1.f;
+	ConfigureShape(P.StrapL, EShape::Cube, FVector(FrontX, -TorsoY * 0.26f, 121.f), FVector(4.f, 6.f, 56.f));
+	ConfigureShape(P.StrapR, EShape::Cube, FVector(FrontX, TorsoY * 0.26f, 121.f), FVector(4.f, 6.f, 56.f));
+	ConfigureShape(P.Collar, EShape::Cylindre, FVector(0.f, 0.f, 150.f), FVector(TorsoX * 0.8f, TorsoY * 0.6f, 5.f));
 	P.ShoulderL->SetRelativeLocation(FVector(0.f, -(TorsoY * 0.5f + 7.f), MqShoulderZ));
 	P.ShoulderR->SetRelativeLocation(FVector(0.f, (TorsoY * 0.5f + 7.f), MqShoulderZ));
 
@@ -124,18 +142,34 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 	SetColor(P.ArmL, A.ShirtColor);
 	SetColor(P.ArmR, A.ShirtColor);
 	SetColor(P.Logo, FLinearColor::White);
+	SetColor(P.StrapL, A.PantsColor);
+	SetColor(P.StrapR, A.PantsColor);
+	SetColor(P.Collar, FMath::Lerp(A.ShirtColor, FLinearColor::White, 0.7f));
+	SetColor(P.Neck, A.SkinColor * 0.94f);
+	SetColor(P.Nose, A.SkinColor * 0.96f);
+	SetColor(P.EarL, A.SkinColor);
+	SetColor(P.EarR, A.SkinColor);
 	SetColor(P.LegL, A.PantsColor);
 	SetColor(P.LegR, A.PantsColor);
 	SetColor(P.Belt, Dark);
-	SetColor(P.ShoeL, Dark);
-	SetColor(P.ShoeR, Dark);
+	SetColor(P.ShoeL, LivreurData::SRGB(60, 45, 35));
+	SetColor(P.ShoeR, LivreurData::SRGB(60, 45, 35));
 	SetColor(P.Head, A.SkinColor);
 	SetColor(P.HandL, A.SkinColor);
 	SetColor(P.HandR, A.SkinColor);
-	// Visage : yeux, sourcils (couleur des cheveux), bouche
-	const float EyeSize = bFemme ? 6.f : 5.f;
-	ConfigureShape(P.EyeL, EShape::Sphere, FVector(13.f, -6.f, MqHeadZ + 3.f), FVector(EyeSize));
-	ConfigureShape(P.EyeR, EShape::Sphere, FVector(13.f, 6.f, MqHeadZ + 3.f), FVector(EyeSize));
+	// Visage : grands yeux de dessin animé (blanc + iris), sourcils (couleur des cheveux), bouche
+	const float EyeSize = bFemme ? 6.f : 5.5f;
+	const FVector WhiteSize = bFemme ? FVector(5.f, 9.f, 11.f) : FVector(5.f, 8.5f, 10.f);
+	const float HeadR = bFemme ? 14.f : 15.f;
+	ConfigureShape(P.EyeWhiteL, EShape::Sphere, FVector(HeadR - 2.5f, -6.5f, MqHeadZ + 2.f), WhiteSize);
+	ConfigureShape(P.EyeWhiteR, EShape::Sphere, FVector(HeadR - 2.5f, 6.5f, MqHeadZ + 2.f), WhiteSize);
+	SetColor(P.EyeWhiteL, FLinearColor(0.97f, 0.97f, 0.95f));
+	SetColor(P.EyeWhiteR, FLinearColor(0.97f, 0.97f, 0.95f));
+	ConfigureShape(P.EyeL, EShape::Sphere, FVector(HeadR - 0.3f, -6.3f, MqHeadZ + 1.5f), FVector(2.5f, EyeSize, EyeSize * 1.1f));
+	ConfigureShape(P.EyeR, EShape::Sphere, FVector(HeadR - 0.3f, 6.3f, MqHeadZ + 1.5f), FVector(2.5f, EyeSize, EyeSize * 1.1f));
+	ConfigureShape(P.Nose, EShape::Sphere, FVector(HeadR, 0.f, MqHeadZ - 2.5f), FVector(6.f, 6.f, 7.f));
+	ConfigureShape(P.EarL, EShape::Sphere, FVector(0.f, -HeadR, MqHeadZ), FVector(6.f, 5.f, 9.f));
+	ConfigureShape(P.EarR, EShape::Sphere, FVector(0.f, HeadR, MqHeadZ), FVector(6.f, 5.f, 9.f));
 	SetColor(P.EyeL, A.EyeColor);
 	SetColor(P.EyeR, A.EyeColor);
 	const FVector BrowSize = bFemme ? FVector(2.f, 8.f, 1.2f) : FVector(2.f, 9.f, 2.4f);
@@ -144,7 +178,7 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 	ConfigureShape(P.BrowR, EShape::Cube, FVector(13.f, 6.f, BrowZ), BrowSize, FRotator(0.f, 0.f, bFemme ? 8.f : 0.f));
 	SetColor(P.BrowL, A.HairColor * 0.8f);
 	SetColor(P.BrowR, A.HairColor * 0.8f);
-	ConfigureShape(P.Mouth, EShape::Cube, FVector(13.5f, 0.f, MqHeadZ - 7.f), bFemme ? FVector(2.f, 9.f, 3.f) : FVector(2.f, 9.f, 2.f));
+	ConfigureShape(P.Mouth, EShape::Sphere, FVector(13.5f, 0.f, MqHeadZ - 8.f), bFemme ? FVector(3.f, 10.f, 4.f) : FVector(3.f, 10.f, 3.f));
 	SetColor(P.Mouth, bFemme ? LivreurData::SRGB(190, 60, 80) : LivreurData::SRGB(120, 50, 45));
 
 	// Cheveux
@@ -239,11 +273,11 @@ void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)
 	switch (A.FaceAccessory)
 	{
 	case 1: // Lunettes
-		ConfigureShape(P.Accessory, EShape::Cube, FVector(14.5f, 0.f, H + 3.f), FVector(3.f, 26.f, 7.f));
+		ConfigureShape(P.Accessory, EShape::Cube, FVector(16.f, 0.f, H + 2.f), FVector(3.f, 28.f, 8.f));
 		SetColor(P.Accessory, Dark);
 		break;
 	case 2: // Moustache
-		ConfigureShape(P.Accessory, EShape::Cube, FVector(14.5f, 0.f, H - 4.f), FVector(3.f, 16.f, 4.f));
+		ConfigureShape(P.Accessory, EShape::Cube, FVector(15.5f, 0.f, H - 6.5f), FVector(3.f, 16.f, 3.5f));
 		SetColor(P.Accessory, A.HairStyle == 0 ? Brown : A.HairColor);
 		break;
 	case 3: // Barbe
@@ -317,6 +351,23 @@ AMannequinActor::AMannequinActor()
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	RootComponent = SceneRoot;
 	LivreurMannequin::Create(this, SceneRoot, Parts, TEXT("Apercu"));
+	// Le personnage se tient sur un petit podium
+	Parts.Root->SetRelativeLocation(FVector(0.f, 0.f, 12.f));
+	Podium = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Podium"));
+	Podium->SetupAttachment(SceneRoot);
+	LivreurStatics::ConfigureShape(Podium, EShape::Cylindre, FVector(0.f, 0.f, 6.f), FVector(120.f, 120.f, 12.f));
+	LivreurStatics::DisableCollision(Podium);
+	PodiumRim = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PodiumRim"));
+	PodiumRim->SetupAttachment(SceneRoot);
+	LivreurStatics::ConfigureShape(PodiumRim, EShape::Cylindre, FVector(0.f, 0.f, 3.f), FVector(132.f, 132.f, 6.f));
+	LivreurStatics::DisableCollision(PodiumRim);
+}
+
+void AMannequinActor::BeginPlay()
+{
+	Super::BeginPlay();
+	LivreurStatics::SetColor(Podium, LivreurData::SRGB(235, 232, 225));
+	LivreurStatics::SetColor(PodiumRim, LivreurData::SRGB(245, 125, 25));
 }
 
 void AMannequinActor::Tick(float DeltaSeconds)

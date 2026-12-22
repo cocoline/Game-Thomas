@@ -173,6 +173,21 @@ qui apparaissent une à une (demi-étoiles comprises).
   cheminées, seuils et paillassons, buissons en façade ; climatiseurs sur les toits des bureaux.
 - Nuages plus nombreux, plus ronds, avec un ventre gris.
 
+### Nouveau design
+- **Menus** : panneaux bleu nuit aux coins arrondis avec liseré orange. En-tête avec pastille « ME »,
+  titre sur deux lignes et barre d'accent. Boutons arrondis qui s'éclairent au survol et au focus manette,
+  pastilles de couleur arrondies.
+- **HUD** : même palette, avec fond bleu nuit, ombre portée et liseré orange sur les panneaux.
+- **Personnage** : silhouette arrondie (torse ovale, bras et jambes cylindriques, chaussures de sécurité).
+  Grands yeux de dessin animé, nez, oreilles, cou, col et salopette de livreur à bretelles. Dans le menu,
+  il se tient sur un podium.
+- **Camion** :
+  - avant : pare-chocs arrondi, calandre à lamelles, phares ronds, clignotants, visière ;
+  - côtés : garde-boue, moyeux, marchepieds, arêtes de toit arrondies, bandes aux couleurs de la marque ;
+  - arrière : feux arrière ; plaques d'immatriculation à l'avant et à l'arrière.
+- **Dépôt** : bardage à nervures, bandeau bleu nuit, socle, bord de toit orange, lanterneaux et aérateurs.
+  À l'entrée, bandes de sécurité jaunes et noires, appliques lumineuses et jardinières fleuries.
+
 ### Performances
 - **Un matériau par couleur** pour tout le jeu (au lieu d'un par pièce).
 - **Décor regroupé en instances** : les pièces immobiles de même forme et de même couleur (ville, maisons,

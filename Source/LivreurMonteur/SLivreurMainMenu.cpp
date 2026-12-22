@@ -66,22 +66,63 @@ void SLivreurMainMenu::Construct(const FArguments& InArgs)
 			.WidthOverride(600.f)
 			[
 				SNew(SBorder)
-				.BorderImage(LivreurUI::WhiteBrush())
-				.BorderBackgroundColor(LivreurUI::PanelColor())
-				.Padding(FMargin(30.f))
+				.BorderImage(LivreurUI::PanelBrush())
+				.BorderBackgroundColor(FLinearColor::White)
+				.Padding(FMargin(32.f, 28.f))
 				[
 					SNew(SVerticalBox)
+					// En-tête : pastille logo + nom du jeu sur deux lignes
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("MEUBL'EXPRESS")))
-						.Font(LivreurUI::Font(42, true))
-						.ColorAndOpacity(LivreurUI::Accent())
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 16.f, 0.f))
+						[
+							SNew(SBox)
+							.WidthOverride(72.f)
+							.HeightOverride(72.f)
+							[
+								SNew(SBorder)
+								.BorderImage(LivreurUI::RoundedBrushLarge())
+								.BorderBackgroundColor(LivreurUI::Accent())
+								.HAlign(HAlign_Center)
+								.VAlign(VAlign_Center)
+								[
+									SNew(STextBlock)
+									.Text(FText::FromString(TEXT("ME")))
+									.Font(LivreurUI::Font(30, true))
+									.ColorAndOpacity(FLinearColor::White)
+								]
+							]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(TEXT("MEUBL'EXPRESS")))
+								.Font(LivreurUI::Font(40, true))
+								.ColorAndOpacity(FLinearColor::White)
+								.ShadowOffset(FVector2D(2.f, 2.f))
+								.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.6f))
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(TEXT("LIVREURS  &  MONTEURS")))
+								.Font(LivreurUI::Font(15, true))
+								.ColorAndOpacity(LivreurUI::AccentLight())
+							]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 14.f, 0.f, 8.f)).HAlign(HAlign_Left)
+					[
+						LivreurUI::AccentBar(120.f)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 0.f, 0.f, 18.f))
 					[
 						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("Livreurs & Monteurs — on livre, on visse, on sourit.")))
+						.Text(FText::FromString(TEXT("On livre, on visse, on sourit.")))
 						.Font(LivreurUI::Font(15))
 						.ColorAndOpacity(LivreurUI::TextSoft())
 					]
@@ -239,6 +280,7 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeColorRow(const FString& Label, const T
 			.HeightOverride(30.f)
 			[
 				SNew(SButton)
+				.ButtonStyle(&LivreurUI::ButtonStyle())
 				.ButtonColorAndOpacity(Color)
 				.OnClicked_Lambda([this, Color, Setter]()
 				{
@@ -272,6 +314,8 @@ TSharedRef<SWidget> SLivreurMainMenu::MakeCycler(const FString& Label, TFunction
 			.HeightOverride(34.f)
 			[
 				SNew(SButton)
+				.ButtonStyle(&LivreurUI::ButtonStyle())
+				.ButtonColorAndOpacity(LivreurUI::Secondary())
 				.HAlign(HAlign_Center)
 				.VAlign(VAlign_Center)
 				.OnClicked_Lambda([this, OnStep, Dir]()

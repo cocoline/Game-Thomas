@@ -47,7 +47,7 @@ protected:
 	void Text(const FString& Str, float X, float Y, const FLinearColor& Color, UFont* Font, float Scale = 1.f, bool bCenter = false);
 	/** Taille à l'écran d'un texte dessiné avec Text() (Scale sans le facteur UI). */
 	void MeasureText(const FString& Str, float& OutW, float& OutH, UFont* Font, float Scale = 1.f);
-	void Panel(float X, float Y, float W, float H, const FLinearColor& Color = FLinearColor(0.f, 0.f, 0.f, 0.62f));
+	void Panel(float X, float Y, float W, float H, const FLinearColor& Color = FLinearColor(0.02f, 0.035f, 0.075f, 0.74f));
 
 	/**
 	 * Polices du HUD : Roboto vectoriel, regénéré à la taille exacte d'affichage pour rester net

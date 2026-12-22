@@ -165,9 +165,10 @@ void ADeliveryTruck::ApplyLook(int32 Tier)
 	const FLinearColor Dark = LivreurData::SRGB(35, 35, 38);
 	const FLinearColor Chrome = LivreurData::SRGB(200, 205, 215);
 	const FLinearColor Amber = LivreurData::SRGB(255, 170, 20);
-	FLinearColor Cab = LivreurData::SRGB(240, 120, 20);
-	FLinearColor Box = LivreurData::SRGB(240, 240, 236);
-	FLinearColor Accent = LivreurData::SRGB(240, 120, 20);
+	FLinearColor Cab = LivreurData::SRGB(245, 125, 25);
+	FLinearColor Box = LivreurData::SRGB(244, 243, 238);
+	FLinearColor Accent = LivreurData::SRGB(245, 125, 25);
+	FLinearColor Accent2 = LivreurData::SRGB(30, 50, 100);
 	FString Logo = TEXT("MEUBL'EXPRESS\nLivraison & Montage");
 	FColor LogoColor(255, 140, 0);
 	if (Tier == 2)
@@ -177,6 +178,7 @@ void ADeliveryTruck::ApplyLook(int32 Tier)
 		Accent = LivreurData::SRGB(220, 65, 25);
 		Logo = TEXT("MEUBL'EXPRESS TURBO\nLivraison & Montage");
 		LogoColor = FColor(200, 50, 20);
+		Accent2 = LivreurData::SRGB(40, 40, 46);
 	}
 	else if (Tier >= 3)
 	{
@@ -185,6 +187,7 @@ void ADeliveryTruck::ApplyLook(int32 Tier)
 		Accent = LivreurData::SRGB(255, 130, 0);
 		Logo = TEXT("MEUBL'EXPRESS PRESTIGE\nLivraison & Montage");
 		LogoColor = FColor(25, 45, 115);
+		Accent2 = LivreurData::SRGB(230, 180, 40);
 	}
 	SetColor(CabLower, Cab);
 	SetColor(CabRoof, Cab);
@@ -203,6 +206,45 @@ void ADeliveryTruck::ApplyLook(int32 Tier)
 	LogoR->SetTextRenderColor(LogoColor);
 
 	const float WheelX[3] = { 250.f, -150.f, -270.f };
+
+	// ---- Design de base (tous les niveaux) ----
+	const FLinearColor Red = LivreurData::SRGB(220, 30, 25);
+	const FLinearColor Lens = LivreurData::SRGB(255, 252, 225);
+	// Pare-chocs avant arrondi et calandre à lamelles
+	Add(EShape::Cylindre, FVector(356.f, 0.f, -100.f), FVector(22.f, 22.f, 236.f), Dark, FRotator(0.f, 0.f, 90.f));
+	for (int32 k = 0; k < 4; ++k)
+	{
+		Add(EShape::Cube, FVector(354.f, 0.f, -62.f + k * 12.f), FVector(3.f, 170.f, 4.f), Tier >= 3 ? Chrome : LivreurData::SRGB(70, 72, 80));
+	}
+	// Visière de pare-brise
+	Add(EShape::Cube, FVector(352.f, 0.f, 138.f), FVector(12.f, 246.f, 10.f), Cab * 0.85f);
+	for (float S : { -1.f, 1.f })
+	{
+		// Phares ronds, clignotants, marchepieds
+		Add(EShape::Cylindre, FVector(355.f, S * 92.f, -32.f), FVector(20.f, 20.f, 3.f), Lens, FRotator(90.f, 0.f, 0.f));
+		Add(EShape::Cube, FVector(353.f, S * 118.f, -32.f), FVector(4.f, 10.f, 12.f), Amber);
+		Add(EShape::Cube, FVector(240.f, S * 127.f, -95.f), FVector(60.f, 14.f, 5.f), Dark);
+		// Garde-boue et moyeux
+		for (float X : WheelX)
+		{
+			Add(EShape::Cube, FVector(X, S * 112.f, -48.f), FVector(104.f, 34.f, 8.f), Dark);
+			Add(EShape::Cylindre, FVector(X, S * 128.f, -105.f), FVector(40.f, 40.f, 3.f), LivreurData::SRGB(150, 155, 165), FRotator(0.f, 0.f, 90.f));
+		}
+		// Arêtes arrondies du toit de la caisse et montants arrière
+		Add(EShape::Cylindre, FVector(-110.f, S * 118.f, 138.f), FVector(14.f, 14.f, 480.f), Box, FRotator(90.f, 0.f, 0.f));
+		Add(EShape::Cube, FVector(-352.f, S * 117.f, 20.f), FVector(8.f, 10.f, 236.f), Box * 0.9f);
+		// Feux arrière
+		Add(EShape::Cube, FVector(-357.f, S * 100.f, -78.f), FVector(4.f, 30.f, 16.f), Red);
+		Add(EShape::Cube, FVector(-357.f, S * 76.f, -78.f), FVector(4.f, 14.f, 16.f), Amber);
+		// Bandes décoratives sur la caisse (couleurs de la marque)
+		Add(EShape::Cube, FVector(-110.f, S * 121.5f, -55.f), FVector(480.f, 1.f, 22.f), Accent);
+		Add(EShape::Cube, FVector(-150.f, S * 121.5f, -32.f), FVector(400.f, 1.f, 6.f), Accent2);
+		Add(EShape::Cube, FVector(-110.f, S * 121.5f, 128.f), FVector(480.f, 1.f, 6.f), Accent2);
+	}
+	// Plaques d'immatriculation
+	Add(EShape::Cube, FVector(357.f, 0.f, -82.f), FVector(2.f, 52.f, 12.f), FLinearColor::White);
+	Add(EShape::Cube, FVector(-357.f, 0.f, -84.f), FVector(2.f, 52.f, 12.f), FLinearColor::White);
+
 	if (Tier >= 1)
 	{
 		// Camion renforcé : pare-buffle chromé, rétroviseurs, bande latérale, enjoliveurs
@@ -214,10 +256,9 @@ void ADeliveryTruck::ApplyLook(int32 Tier)
 		{
 			Add(EShape::Cube, FVector(332.f, S * 130.f, 62.f), FVector(6.f, 20.f, 4.f), Dark);
 			Add(EShape::Cube, FVector(332.f, S * 142.f, 62.f), FVector(10.f, 10.f, 30.f), Dark);
-			Add(EShape::Cube, FVector(-110.f, S * 122.f, -40.f), FVector(480.f, 2.f, 16.f), Accent);
 			for (float X : WheelX)
 			{
-				Add(EShape::Cylindre, FVector(X, S * 128.f, -105.f), FVector(50.f, 50.f, 4.f), Chrome, FRotator(0.f, 0.f, 90.f));
+				Add(EShape::Cylindre, FVector(X, S * 131.f, -105.f), FVector(50.f, 50.f, 4.f), Chrome, FRotator(0.f, 0.f, 90.f));
 			}
 		}
 	}
@@ -302,9 +343,10 @@ void ADeliveryTruck::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	// Le camion change d'allure quand l'équipe l'améliore (palier répliqué par le GameState).
-	if (const ALivreurGameState* LookGS = GetWorld()->GetGameState<ALivreurGameState>())
 	{
-		const int32 Tier = LookGS->GetUpgrade(EUpgradeKind::Camion);
+		// (dans le menu, il n'y a pas d'état de partie : allure de base)
+		const ALivreurGameState* LookGS = GetWorld()->GetGameState<ALivreurGameState>();
+		const int32 Tier = LookGS ? LookGS->GetUpgrade(EUpgradeKind::Camion) : 0;
 		if (Tier != AppliedLookTier)
 		{
 			ApplyLook(Tier);

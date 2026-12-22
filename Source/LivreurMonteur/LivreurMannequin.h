@@ -48,6 +48,16 @@ struct FMannequinParts
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> BrowL = nullptr;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> BrowR = nullptr;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mouth = nullptr;
+	// Détails du design : blanc des yeux, nez, oreilles, cou, col, bretelles de salopette
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> EyeWhiteL = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> EyeWhiteR = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Nose = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> EarL = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> EarR = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Neck = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Collar = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> StrapL = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> StrapR = nullptr;
 
 	void ForEachMesh(TFunctionRef<void(UStaticMeshComponent*)> Fn) const;
 };
@@ -91,6 +101,14 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Mannequin")
 	FMannequinParts Parts;
+
+	/** Podium de l'aperçu (menu de personnalisation). */
+	UPROPERTY(VisibleAnywhere, Category = "Mannequin")
+	TObjectPtr<UStaticMeshComponent> Podium;
+	UPROPERTY(VisibleAnywhere, Category = "Mannequin")
+	TObjectPtr<UStaticMeshComponent> PodiumRim;
+
+	virtual void BeginPlay() override;
 
 	float Time = 0.f;
 };

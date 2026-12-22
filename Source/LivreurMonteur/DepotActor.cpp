@@ -105,6 +105,70 @@ void ADepotActor::Build()
 		AddShape(this, SceneRoot, EShape::Cube, FVector(i * 1000.f, 0, H - 20.f), FVector(200, 30, 8), FLinearColor(1.f, 1.f, 0.95f), false);
 	}
 
+	// ---- Design extérieur ----
+	{
+		const FLinearColor Rib = Wall * 0.88f;
+		const FLinearColor Navy = LivreurData::SRGB(30, 50, 100);
+		const FLinearColor Dark = LivreurData::SRGB(35, 35, 38);
+		const FLinearColor Base = Concrete * 0.8f;
+		// Bardage à nervures verticales (arrière, côtés, façade de part et d'autre de l'ouverture)
+		for (float X = -SX * 0.5f + 60.f; X < SX * 0.5f - 30.f; X += 120.f)
+		{
+			AddShape(this, SceneRoot, EShape::Cube, FVector(X, -SY * 0.5f - 4.f, H * 0.5f - 20.f), FVector(10.f, 8.f, H - 40.f), Rib, false);
+			if (FMath::Abs(X) > Open * 0.5f + 40.f)
+			{
+				AddShape(this, SceneRoot, EShape::Cube, FVector(X, SY * 0.5f + 4.f, H * 0.5f - 20.f), FVector(10.f, 8.f, H - 40.f), Rib, false);
+			}
+		}
+		for (float S : { -1.f, 1.f })
+		{
+			for (float Y = -SY * 0.5f + 60.f; Y < SY * 0.5f - 30.f; Y += 120.f)
+			{
+				AddShape(this, SceneRoot, EShape::Cube, FVector(S * (SX * 0.5f + 4.f), Y, H * 0.5f - 20.f), FVector(8.f, 10.f, H - 40.f), Rib, false);
+			}
+			// Bandeau bleu nuit en haut et socle gris en bas des façades latérales
+			AddShape(this, SceneRoot, EShape::Cube, FVector(S * (SX * 0.5f + 6.f), 0.f, H - 20.f), FVector(6.f, SY + 12.f, 40.f), Navy, false);
+			AddShape(this, SceneRoot, EShape::Cube, FVector(S * (SX * 0.5f + 6.f), 0.f, 30.f), FVector(6.f, SY + 12.f, 60.f), Base, false);
+			AddShape(this, SceneRoot, EShape::Cube, FVector(S * (Open * 0.5f + Seg * 0.5f), SY * 0.5f + 6.f, H - 20.f), FVector(Seg, 6.f, 40.f), Navy, false);
+			AddShape(this, SceneRoot, EShape::Cube, FVector(S * (Open * 0.5f + Seg * 0.5f), SY * 0.5f + 6.f, 30.f), FVector(Seg, 6.f, 60.f), Base, false);
+			// Bord de toit orange
+			AddShape(this, SceneRoot, EShape::Cube, FVector(S * (SX * 0.5f + 53.f), 0.f, H + 15.f), FVector(6.f, SY + 112.f, 34.f), Orange, false);
+			AddShape(this, SceneRoot, EShape::Cube, FVector(0.f, S * (SY * 0.5f + 53.f), H + 15.f), FVector(SX + 112.f, 6.f, 34.f), Orange, false);
+			// Bandes de sécurité jaunes et noires sur les montants de l'ouverture
+			for (int32 k = 0; k < 9; ++k)
+			{
+				AddShape(this, SceneRoot, EShape::Cube, FVector(S * (Open * 0.5f - 6.f), SY * 0.5f + 2.f, 40.f + k * 50.f), FVector(12.f, 8.f, 25.f),
+					(k % 2 == 0) ? Yellow : Dark, false);
+			}
+			// Appliques lumineuses
+			AddShape(this, SceneRoot, EShape::Cube, FVector(S * (Open * 0.5f + Seg * 0.5f), SY * 0.5f + 14.f, H - 90.f), FVector(50.f, 16.f, 14.f), LivreurData::SRGB(255, 240, 200), false);
+			// Jardinières fleuries de part et d'autre de l'entrée
+			const FVector Pot(S * (Open * 0.5f + 250.f), SY * 0.5f + 170.f, 0.f);
+			AddShape(this, SceneRoot, EShape::Cylindre, Pot + FVector(0.f, 0.f, 35.f), FVector(110.f, 110.f, 70.f), Concrete * 0.85f, false);
+			AddShape(this, SceneRoot, EShape::Sphere, Pot + FVector(0.f, 0.f, 95.f), FVector(100.f, 100.f, 80.f), LivreurData::SRGB(70, 140, 60), false);
+			static const uint8 PotFlowers[3][3] = { { 240, 70, 90 }, { 255, 215, 50 }, { 250, 250, 255 } };
+			for (int32 k = 0; k < 6; ++k)
+			{
+				const FVector Dir = FRotator(0.f, k * 60.f + 15.f, 0.f).Vector();
+				const uint8* C = PotFlowers[k % 3];
+				AddShape(this, SceneRoot, EShape::Sphere, Pot + Dir * 34.f + FVector(0.f, 0.f, 118.f), FVector(16.f), LivreurData::SRGB(C[0], C[1], C[2]), false);
+			}
+		}
+		AddShape(this, SceneRoot, EShape::Cube, FVector(0.f, -SY * 0.5f - 6.f, H - 20.f), FVector(SX + 12.f, 6.f, 40.f), Navy, false);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(0.f, -SY * 0.5f - 6.f, 30.f), FVector(SX + 12.f, 6.f, 60.f), Base, false);
+		// Lanterneaux et aérateurs sur le toit
+		for (int32 i = -1; i <= 1; ++i)
+		{
+			AddShape(this, SceneRoot, EShape::Cube, FVector(i * 1000.f, 0.f, H + 33.f), FVector(520.f, 320.f, 6.f), Steel * 0.8f, false);
+			AddShape(this, SceneRoot, EShape::Cube, FVector(i * 1000.f, 0.f, H + 38.f), FVector(480.f, 280.f, 6.f), LivreurData::SRGB(150, 200, 235), false);
+		}
+		for (float S : { -1.f, 1.f })
+		{
+			AddShape(this, SceneRoot, EShape::Cylindre, FVector(S * 1350.f, -650.f, H + 55.f), FVector(60.f, 60.f, 50.f), Steel, false);
+			AddShape(this, SceneRoot, EShape::Cone, FVector(S * 1350.f, -650.f, H + 95.f), FVector(80.f, 80.f, 30.f), Steel * 0.9f, false);
+		}
+	}
+
 	// Optimisation : murs, rayonnages et cartons décoratifs regroupés par forme et couleur
 	// (les pièces des améliorations, ajoutées ensuite, restent séparées).
 	MergeStaticShapes(this);
