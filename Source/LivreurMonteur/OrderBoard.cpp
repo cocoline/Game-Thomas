@@ -11,6 +11,7 @@
 AOrderBoard::AOrderBoard()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.5f; // le tableau ne se rafraîchit que 2 fois par seconde
 	bReplicates = true;
 	bAlwaysRelevant = true;
 	SetNetUpdateFrequency(1.f);

@@ -89,6 +89,19 @@ void LivreurMannequin::Create(AActor* Owner, USceneComponent* Parent, FMannequin
 	P.Collar = Mesh(TEXT("Collar"), P.Root, EShape::Cylindre, FVector(0.f, 0.f, 149.f), FVector(22.f, 30.f, 5.f));
 	P.StrapL = Mesh(TEXT("StrapL"), P.Root, EShape::Cube, FVector(13.f, -11.f, 122.f), FVector(2.f, 6.f, 52.f));
 	P.StrapR = Mesh(TEXT("StrapR"), P.Root, EShape::Cube, FVector(13.f, 11.f, 122.f), FVector(2.f, 6.f, 52.f));
+
+	// Optimisation : les petits détails du visage ne projettent pas d'ombre et ne sont plus dessinés
+	// au-delà de 25 m (invisibles à cette distance) — beaucoup moins de pièces à afficher en ville.
+	for (UStaticMeshComponent* Detail : { P.EyeL.Get(), P.EyeR.Get(), P.EyeWhiteL.Get(), P.EyeWhiteR.Get(), P.BrowL.Get(), P.BrowR.Get(),
+		P.Mouth.Get(), P.Nose.Get(), P.EarL.Get(), P.EarR.Get(), P.Logo.Get(), P.Accessory.Get(), P.StrapL.Get(), P.StrapR.Get(), P.Collar.Get() })
+	{
+		Detail->SetCastShadow(false);
+		Detail->SetCullDistance(2500.f);
+	}
+	for (UStaticMeshComponent* Small : { P.Neck.Get(), P.HandL.Get(), P.HandR.Get(), P.HatExtra.Get(), P.HairExtra.Get(), P.Belt.Get() })
+	{
+		Small->SetCullDistance(6000.f);
+	}
 }
 
 void LivreurMannequin::Apply(FMannequinParts& P, const FLivreurAppearance& A)

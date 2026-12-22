@@ -446,6 +446,18 @@ UStaticMeshComponent* LivreurStatics::AddShape(AActor* Owner, USceneComponent* P
 	{
 		DisableCollision(Comp);
 	}
+	// Optimisation : les toutes petites pièces (voyants, fleurs, boutons...) ne projettent pas d'ombre
+	// et ne sont plus dessinées au loin.
+	const float MaxSize = SizeCm.GetMax();
+	if (MaxSize <= 25.f)
+	{
+		Comp->SetCastShadow(false);
+		Comp->SetCullDistance(7000.f);
+	}
+	else if (MaxSize <= 60.f)
+	{
+		Comp->SetCullDistance(16000.f);
+	}
 	Comp->SetupAttachment(Parent ? Parent : Owner->GetRootComponent());
 	Comp->RegisterComponent();
 	Owner->AddInstanceComponent(Comp);
@@ -465,6 +477,8 @@ void LivreurStatics::SetupText(UTextRenderComponent* Text, float WorldSize, cons
 	Text->SetTextRenderColor(Color);
 	Text->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Text->SetCastShadow(false);
+	// Optimisation : un texte 3D n'est plus dessiné quand il est trop loin pour être lu
+	Text->SetCullDistance(WorldSize <= 30.f ? 3500.f : (WorldSize <= 60.f ? 8000.f : 20000.f));
 	Text->ComponentTags.AddUnique(TEXT("NoCol"));
 }
 

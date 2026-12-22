@@ -10,6 +10,7 @@ APlacementMarker::APlacementMarker()
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
 	bAlwaysRelevant = true;
+	SetNetUpdateFrequency(2.f); // l'état change rarement (ForceNetUpdate à chaque changement)
 
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	RootComponent = SceneRoot;

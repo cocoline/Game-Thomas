@@ -187,7 +187,11 @@ void ALivreurCharacter::Tick(float DeltaSeconds)
 	// Animation procédurale du corps
 	const float Vel = GetVelocity().Size2D();
 	WalkPhase += DeltaSeconds * Vel / 28.f;
-	LivreurMannequin::Animate(Body, WalkPhase, FMath::Clamp(Vel / 420.f, 0.f, 1.f), Carried != nullptr, Seat.Truck != nullptr);
+	// (les autres joueurs ne sont animés que s'ils sont à l'écran ; le sien l'est toujours pour son ombre)
+	if (IsLocallyControlled() || WasRecentlyRendered(0.3f))
+	{
+		LivreurMannequin::Animate(Body, WalkPhase, FMath::Clamp(Vel / 420.f, 0.f, 1.f), Carried != nullptr, Seat.Truck != nullptr);
+	}
 
 	// Les outils changent de forme quand l'équipe les améliore (palier répliqué par le GameState)
 	if (const ALivreurGameState* ToolGS = GetWorld()->GetGameState<ALivreurGameState>())

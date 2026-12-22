@@ -9,6 +9,8 @@
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/Actor.h"
 #include "TimerManager.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 
 // ---------------------------------------------------------------------------
 // Petit synthétiseur (mono, 22 050 Hz)
@@ -591,6 +593,16 @@ void LivreurAudio::Play(const UObject* WorldContext, ELivreurSound Sound, const 
 	if (!World || World->GetNetMode() == NM_DedicatedServer || GAuSfxVolume <= 0.001f)
 	{
 		return;
+	}
+	if (!b2D)
+	{
+		// Optimisation : un son 3D hors de portée d'écoute (3 000 cm) n'est même pas créé
+		const APlayerController* PC = World->GetFirstPlayerController();
+		if (PC && PC->PlayerCameraManager
+			&& FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(), Location) > FMath::Square(3000.f))
+		{
+			return;
+		}
 	}
 	const TArray<int16>& Pcm = AuGetSfx(Sound);
 	if (Pcm.Num() == 0)

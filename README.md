@@ -198,6 +198,13 @@ qui apparaissent une à une (demi-étoiles comprises).
 - Recherche des joueurs et camions faite une seule fois par image pour toute l'ambiance.
 - HUD : objectif et état des meubles mis en cache au lieu d'être recalculés à chaque image.
 - Textes 3D reconstruits seulement quand ils changent ; formes et matériau de base chargés une seule fois.
+- Distances d'affichage : détails du visage jusqu'à 25 m, petites pièces jusqu'à 70 m, passants
+  jusqu'à 150 m, véhicules jusqu'à 220 m. Les textes 3D disparaissent quand ils sont illisibles.
+- Toutes les très petites pièces (voyants, fleurs, boutons, détails du visage) sans ombre.
+- Joueurs distants, passants et oiseaux animés seulement à l'écran ; maisons sans client et tableau des
+  commandes (2 mises à jour par seconde) ne consomment presque plus rien.
+- Sons 3D hors de portée d'écoute jamais créés.
+- Réseau : emplacements de meubles répliqués 2 fois par seconde, et immédiatement quand ils changent.
 - Menu pause : **Qualité graphique** (Basse / Moyenne / Haute / Épique) et **limite d'images par seconde**
   (30 / 60 / 120 / illimité), enregistrées pour les prochaines parties.
 

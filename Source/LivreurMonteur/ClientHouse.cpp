@@ -213,6 +213,7 @@ void AClientHouse::UpdateClientVisuals()
 	const bool bHasClient = Client != nullptr;
 
 	NpcRoot->SetVisibility(bHasClient, true);
+	SetActorTickEnabled(bHasClient); // optimisation : sans client, rien à animer
 	Npc.ForEachMesh([bHasClient](UStaticMeshComponent* C)
 	{
 		C->SetCollisionEnabled(bHasClient ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);

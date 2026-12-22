@@ -267,6 +267,14 @@ APedestrianActor::APedestrianActor()
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	RootComponent = SceneRoot;
 	LivreurMannequin::Create(this, SceneRoot, Parts, TEXT("Pieton"));
+	// Optimisation : les passants ne sont plus dessinés au-delà de 150 m
+	Parts.ForEachMesh([](UStaticMeshComponent* C)
+	{
+		if (C->LDMaxDrawDistance <= 0.f)
+		{
+			C->SetCullDistance(15000.f);
+		}
+	});
 }
 
 void APedestrianActor::InitWalker(int32 InRoad, float InSide, float InAlong, int32 InSeed)
@@ -409,7 +417,7 @@ void APedestrianActor::UpdateWalk(float DeltaSeconds)
 	// Animation (seulement si le joueur local est assez près)
 	const APawn* Local = AmbLocalPawn(GetWorld());
 	const float DistLocal = Local ? FVector::Dist2D(Local->GetActorLocation(), GetActorLocation()) : 0.f;
-	if (DistLocal < 9000.f)
+	if (DistLocal < 9000.f && WasRecentlyRendered(0.3f))
 	{
 		LivreurMannequin::Animate(Parts, WalkPhase, bMoving ? 1.f : 0.f, false, false);
 		if (DogRoot)
@@ -489,7 +497,12 @@ void ATrafficCar::Build()
 
 	auto Part = [this](EShape Shape, const FVector& C, const FVector& S, const FLinearColor& Col, const FRotator& Rot = FRotator::ZeroRotator)
 	{
-		return AddShape(this, SceneRoot, Shape, C, S, Col, false, Rot);
+		UStaticMeshComponent* Comp = AddShape(this, SceneRoot, Shape, C, S, Col, false, Rot);
+		if (Comp->LDMaxDrawDistance <= 0.f)
+		{
+			Comp->SetCullDistance(22000.f); // véhicules invisibles au-delà de 220 m (perdus dans la brume)
+		}
+		return Comp;
 	};
 	auto Wheels = [&](float X, float Y, float D)
 	{
@@ -723,7 +736,8 @@ void ABirdFlock::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
-	for (int32 i = 0; i < Birds.Num(); ++i)
+	// Vol et battements d'ailes seulement quand la nuée est à l'écran
+	for (int32 i = 0; i < Birds.Num() && (Time < 1.f || WasRecentlyRendered(0.5f)); ++i)
 	{
 		const float A = Phases[i] + Time * Angular;
 		const FVector P(FMath::Cos(A) * Radii[i], FMath::Sin(A) * Radii[i], Heights[i] + FMath::Sin(Time * 0.7f + i) * 60.f);
