@@ -12,6 +12,7 @@
 #include "Engine/LocalPlayer.h"
 #include "LivreurBlueprints.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/GameUserSettings.h"
 
 namespace
 {
@@ -38,6 +39,21 @@ void ULivreurGameInstance::Init()
 		Appearance.Name = FString::Printf(TEXT("Livreur%03d"), Stream.RandRange(1, 999));
 	}
 	LivreurAudio::SetVolumes(S->MusicVolume, S->SfxVolume);
+
+	// Premier lancement du jeu (hors éditeur) : test rapide du PC et choix automatique de la qualité graphique
+	// adaptée. Le joueur peut ensuite la changer dans le menu pause.
+	if (!GIsEditor && !IsRunningDedicatedServer() && GEngine)
+	{
+		if (UGameUserSettings* Settings = GEngine->GetGameUserSettings())
+		{
+			if (Settings->GetLastCPUBenchmarkResult() < 0.f)
+			{
+				Settings->RunHardwareBenchmark();
+				Settings->ApplyHardwareBenchmarkResults();
+				Settings->SaveSettings();
+			}
+		}
+	}
 	if (GEngine)
 	{
 		GEngine->OnNetworkFailure().AddUObject(this, &ULivreurGameInstance::HandleNetworkFailure);

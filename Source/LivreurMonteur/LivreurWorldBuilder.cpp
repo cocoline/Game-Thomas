@@ -487,7 +487,8 @@ void ALivreurWorldBuilder::BuildMeadow()
 	}
 
 	int32 Clumps = 0;
-	for (int32 Try = 0; Try < 6000 && Clumps < 900; ++Try)
+	const int32 MaxClumps = FMath::RoundToInt(900.f * LivreurStatics::DetailFactor()); // densité selon la qualité graphique
+	for (int32 Try = 0; Try < 6000 && Clumps < MaxClumps; ++Try)
 	{
 		const FVector2D P(Rand.FRandRange(-13000.f, 24000.f), Rand.FRandRange(-13000.f, 13000.f));
 		if (!IsFreeSpot(P, 0.f))

@@ -81,6 +81,12 @@ namespace LivreurStatics
 	/** Remplace le matériau d'un composant par une version translucide de la couleur donnée. Retourne false si impossible. */
 	bool ApplyGhost(UPrimitiveComponent* Comp, const FLinearColor& Color, float Opacity);
 
+	/**
+	 * Densité du décor vivant selon la qualité graphique choisie (Basse 0,4 · Moyenne 0,7 · Haute 0,9 · Épique 1).
+	 * Sert à réduire le nombre de passants, touffes d'herbe et fleurs sur les petites configurations.
+	 */
+	float DetailFactor();
+
 	FString FormatTime(float Seconds);
 	FString FormatMoney(int32 Amount);
 }

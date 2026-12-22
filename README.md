@@ -205,6 +205,8 @@ qui apparaissent une à une (demi-étoiles comprises).
   commandes (2 mises à jour par seconde) ne consomment presque plus rien.
 - Sons 3D hors de portée d'écoute jamais créés.
 - Réseau : emplacements de meubles répliqués 2 fois par seconde, et immédiatement quand ils changent.
+- Au premier lancement du jeu, un test rapide du PC choisit automatiquement la qualité graphique adaptée.
+- En qualité Basse ou Moyenne, il y a moins de passants et moins de touffes d'herbe et de fleurs.
 - Menu pause : **Qualité graphique** (Basse / Moyenne / Haute / Épique) et **limite d'images par seconde**
   (30 / 60 / 120 / illimité), enregistrées pour les prochaines parties.
 

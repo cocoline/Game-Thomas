@@ -12,6 +12,8 @@
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Engine/Engine.h"
 
 namespace
 {
@@ -623,6 +625,18 @@ bool LivreurStatics::ApplyGhost(UPrimitiveComponent* Comp, const FLinearColor& C
 	Comp->SetMaterial(0, MID);
 	Comp->SetCastShadow(false);
 	return true;
+}
+
+float LivreurStatics::DetailFactor()
+{
+	const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	switch (Settings ? Settings->GetOverallScalabilityLevel() : -1)
+	{
+	case 0: return 0.4f;
+	case 1: return 0.7f;
+	case 2: return 0.9f;
+	default: return 1.f;
+	}
 }
 
 FString LivreurStatics::FormatTime(float Seconds)

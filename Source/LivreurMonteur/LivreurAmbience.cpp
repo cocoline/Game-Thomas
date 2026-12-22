@@ -192,7 +192,8 @@ void LivreurAmbience::SpawnDistrict(UWorld* World, int32 District)
 		Bounds += FVector2D(Roads[i].B);
 
 		// Piétons sur les deux trottoirs
-		const int32 NumPeds = FMath::Clamp(FMath::RoundToInt(Len / 2600.f), 2, 10);
+		// (moins de passants en qualité graphique basse ou moyenne)
+		const int32 NumPeds = FMath::Clamp(FMath::RoundToInt(Len / 2600.f * LivreurStatics::DetailFactor()), 1, 10);
 		for (int32 p = 0; p < NumPeds; ++p)
 		{
 			const float Along = FMath::Lerp(R.Min + 300.f, R.Max - 300.f, (p + Rand.FRandRange(0.1f, 0.9f)) / NumPeds);
