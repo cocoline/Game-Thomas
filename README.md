@@ -1,6 +1,6 @@
 # Meubl'Express — Livreurs & Monteurs
 
-Jeu 3D à la première personne (Unreal Engine 5.5, C++) sur le métier de **livreur et monteur de meubles**.
+Jeu 3D à la première personne (Unreal Engine 5.7, C++) sur le métier de **livreur et monteur de meubles**.
 Chargez les cartons au dépôt, conduisez le camion chez le client, déballez, montez les meubles
 avec les bons outils, placez-les là où le client les veut et faites signer le bon de livraison.
 Jouable **en solo** ou **en multijoueur coopératif (2 à 4 joueurs)** : c'est un joueur qui héberge la partie
@@ -13,7 +13,7 @@ Jouable **en solo** ou **en multijoueur coopératif (2 à 4 joueurs)** : c'est u
 
 ## 1. Lancer le projet
 
-1. Installez **Unreal Engine 5.5** (Epic Games Launcher) et **Visual Studio 2022** avec la charge de travail
+1. Installez **Unreal Engine 5.7** (Epic Games Launcher) et **Visual Studio 2022** avec la charge de travail
    « Développement de jeux en C++ » (ou Rider).
 2. Clic droit sur `LivreurMonteur.uproject` → **Generate Visual Studio project files**.
 3. Ouvrez `LivreurMonteur.sln`, configuration **Development Editor / Win64**, puis **Build**.
@@ -32,13 +32,13 @@ Ce message de l'éditeur ne donne pas la cause. Pour voir la vraie erreur :
    **« Développement de jeux en C++ »**, les composants **MSVC v143**, un **Windows 10/11 SDK** et le
    **.NET Framework 4.8 / .NET 8** (installés par cette charge de travail).
 2. Clic droit sur `LivreurMonteur.uproject` → **Generate Visual Studio project files**
-   (si l'option manque : *Switch Unreal Engine version…* → choisir 5.5).
+   (si l'option manque : *Switch Unreal Engine version…* → choisir 5.7).
 3. Ouvrez `LivreurMonteur.sln`, choisissez **Development Editor / Win64**, faites **Générer**.
    Les erreurs apparaissent dans la fenêtre **Sortie** / **Liste d'erreurs**.
 4. Ou en ligne de commande (adapter le chemin du moteur) :
 
 ```bat
-"C:\Program Files\Epic Games\UE_5.5\Engine\Build\BatchFiles\Build.bat" LivreurMonteurEditor Win64 Development -Project="%CD%\LivreurMonteur.uproject" -WaitMutex
+"C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" LivreurMonteurEditor Win64 Development -Project="%CD%\LivreurMonteur.uproject" -WaitMutex
 ```
 
 Le journal complet se trouve aussi dans `%LOCALAPPDATA%\UnrealBuildTool\Log.txt`.
