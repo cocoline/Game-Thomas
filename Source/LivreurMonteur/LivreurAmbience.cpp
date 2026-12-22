@@ -105,6 +105,52 @@ namespace
 		return PC ? PC->GetPawn() : nullptr;
 	}
 
+	/**
+	 * Optimisation : liste des livreurs à pied et des camions, recalculée une seule fois par image
+	 * et partagée par tous les piétons et véhicules (au lieu d'un parcours du monde par habitant).
+	 */
+	struct FAmbMovers
+	{
+		uint64 Frame = MAX_uint64;
+		const UWorld* World = nullptr;
+		TArray<ALivreurCharacter*> Walkers;
+		TArray<ADeliveryTruck*> Trucks;
+	};
+
+	const FAmbMovers& AmbGetMovers(UWorld* World)
+	{
+		static FAmbMovers Movers;
+		if (Movers.Frame != GFrameCounter || Movers.World != World)
+		{
+			Movers.Frame = GFrameCounter;
+			Movers.World = World;
+			Movers.Walkers.Reset();
+			Movers.Trucks.Reset();
+			if (World)
+			{
+				for (TActorIterator<ALivreurCharacter> It(World); It; ++It)
+				{
+					if (!It->GetSeatedTruck()) { Movers.Walkers.Add(*It); }
+				}
+				for (TActorIterator<ADeliveryTruck> It(World); It; ++It)
+				{
+					Movers.Trucks.Add(*It);
+				}
+			}
+		}
+		return Movers;
+	}
+
+	/** Les habitants loin du joueur sont mis à jour moins souvent (invisible à cette distance). */
+	void AmbThrottleTick(AActor* Actor, float DistToLocal, float FarDist, float FarInterval)
+	{
+		const float Wanted = DistToLocal > FarDist ? FarInterval : 0.f;
+		if (!FMath::IsNearlyEqual(Actor->GetActorTickInterval(), Wanted))
+		{
+			Actor->SetActorTickInterval(Wanted);
+		}
+	}
+
 	TArray<TWeakObjectPtr<ATrafficCar>>& AmbCars()
 	{
 		static TArray<TWeakObjectPtr<ATrafficCar>> List;
@@ -316,6 +362,8 @@ void APedestrianActor::Tick(float DeltaSeconds)
 		return;
 	}
 	UpdateWalk(DeltaSeconds);
+	const APawn* Local = AmbLocalPawn(GetWorld());
+	AmbThrottleTick(this, Local ? FVector::Dist2D(Local->GetActorLocation(), GetActorLocation()) : 0.f, 9000.f, 0.2f);
 }
 
 void APedestrianActor::UpdateWalk(float DeltaSeconds)
@@ -327,16 +375,14 @@ void APedestrianActor::UpdateWalk(float DeltaSeconds)
 
 	// Arrêt devant un joueur ou le camion
 	bool bBlocked = false;
-	for (TActorIterator<ALivreurCharacter> It(GetWorld()); It && !bBlocked; ++It)
+	const FAmbMovers& Movers = AmbGetMovers(GetWorld());
+	for (int32 i = 0; i < Movers.Walkers.Num() && !bBlocked; ++i)
 	{
-		if (!It->GetSeatedTruck())
-		{
-			bBlocked = AmbAhead(Pos, Heading, It->GetActorLocation(), 170.f, 80.f);
-		}
+		bBlocked = AmbAhead(Pos, Heading, Movers.Walkers[i]->GetActorLocation(), 170.f, 80.f);
 	}
-	for (TActorIterator<ADeliveryTruck> It(GetWorld()); It && !bBlocked; ++It)
+	for (int32 i = 0; i < Movers.Trucks.Num() && !bBlocked; ++i)
 	{
-		bBlocked = AmbAhead(Pos, Heading, AmbClosestOnTruck(*It, Pos), 260.f, 170.f);
+		bBlocked = AmbAhead(Pos, Heading, AmbClosestOnTruck(Movers.Trucks[i], Pos), 260.f, 170.f);
 	}
 
 	// Pauses et demi-tours au hasard
@@ -519,17 +565,18 @@ bool ATrafficCar::IsBlocked(const FVector& Pos, const FVector& Fwd, bool& bOutBy
 	bOutByPlayer = false;
 	const float Dist = Length * 0.5f + 300.f + Speed * 0.6f;
 	const float HalfWidth = Kind == 2 ? 230.f : 200.f;
-	for (TActorIterator<ALivreurCharacter> It(GetWorld()); It; ++It)
+	const FAmbMovers& Movers = AmbGetMovers(GetWorld());
+	for (const ALivreurCharacter* Walker : Movers.Walkers)
 	{
-		if (!It->GetSeatedTruck() && AmbAhead(Pos, Fwd, It->GetActorLocation(), Dist, HalfWidth))
+		if (AmbAhead(Pos, Fwd, Walker->GetActorLocation(), Dist, HalfWidth))
 		{
 			bOutByPlayer = true;
 			return true;
 		}
 	}
-	for (TActorIterator<ADeliveryTruck> It(GetWorld()); It; ++It)
+	for (ADeliveryTruck* Truck : Movers.Trucks)
 	{
-		if (AmbAhead(Pos, Fwd, AmbClosestOnTruck(*It, Pos), Dist + 100.f, HalfWidth + 80.f))
+		if (AmbAhead(Pos, Fwd, AmbClosestOnTruck(Truck, Pos), Dist + 100.f, HalfWidth + 80.f))
 		{
 			bOutByPlayer = true;
 			return true;
@@ -630,6 +677,8 @@ void ATrafficCar::Tick(float DeltaSeconds)
 			Along = TurnEnd;
 		}
 	}
+	const APawn* Local = AmbLocalPawn(GetWorld());
+	AmbThrottleTick(this, Local ? FVector::Dist2D(Local->GetActorLocation(), GetActorLocation()) : 0.f, 12000.f, 0.1f);
 }
 
 // ---------------------------------------------------------------------------
@@ -657,9 +706,12 @@ void ABirdFlock::BeginPlay()
 		Bird->SetupAttachment(SceneRoot);
 		Bird->RegisterComponent();
 		AddInstanceComponent(Bird);
-		LivreurStatics::AddShape(this, Bird, EShape::Sphere, FVector::ZeroVector, FVector(26.f, 10.f, 9.f), Body, false);
+		// Petits et hauts dans le ciel : pas d'ombre (économise le rendu des ombres)
+		LivreurStatics::AddShape(this, Bird, EShape::Sphere, FVector::ZeroVector, FVector(26.f, 10.f, 9.f), Body, false)->SetCastShadow(false);
 		Wings.Add(LivreurStatics::AddShape(this, Bird, EShape::Cube, FVector(0.f, -16.f, 0.f), FVector(12.f, 30.f, 2.f), Body, false));
 		Wings.Add(LivreurStatics::AddShape(this, Bird, EShape::Cube, FVector(0.f, 16.f, 0.f), FVector(12.f, 30.f, 2.f), Body, false));
+		Wings.Last()->SetCastShadow(false);
+		Wings[Wings.Num() - 2]->SetCastShadow(false);
 		Birds.Add(Bird);
 		Phases.Add(Rand.FRandRange(0.f, 0.9f) + i * 0.12f);
 		Radii.Add(Rand.FRandRange(900.f, 1400.f));
@@ -687,6 +739,7 @@ void ABirdFlock::Tick(float DeltaSeconds)
 
 	// Gazouillis quand le joueur passe dans le coin
 	const APawn* Local = AmbLocalPawn(GetWorld());
+	AmbThrottleTick(this, Local ? FVector::Dist2D(Local->GetActorLocation(), GetActorLocation()) : 0.f, 10000.f, 0.15f);
 	if (Local && FVector::Dist2D(Local->GetActorLocation(), GetActorLocation()) < 3500.f)
 	{
 		ChirpTimer -= DeltaSeconds;

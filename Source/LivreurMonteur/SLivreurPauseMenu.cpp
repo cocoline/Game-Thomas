@@ -11,6 +11,8 @@
 #include "Engine/World.h"
 #include "Engine/NetDriver.h"
 #include "InputCoreTypes.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Engine/Engine.h"
 
 void SLivreurPauseMenu::Construct(const FArguments& InArgs)
 {
@@ -121,6 +123,46 @@ void SLivreurPauseMenu::Construct(const FArguments& InArgs)
 								{
 									GI->SetVolumes(LivreurAudio::GetMusicVolume(), LivreurUI::NextVolume(LivreurAudio::GetSfxVolume()));
 								}
+							}
+						}, false, 48.f, 15)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						LivreurUI::MakeDynamicButton([]()
+						{
+							static const TCHAR* Names[] = { TEXT("Basse"), TEXT("Moyenne"), TEXT("Haute"), TEXT("Épique") };
+							const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+							const int32 Level = Settings ? Settings->GetOverallScalabilityLevel() : -1;
+							return FString::Printf(TEXT("Qualité graphique : %s"), Level >= 0 && Level <= 3 ? Names[Level] : TEXT("Personnalisée"));
+						},
+						[]()
+						{
+							if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+							{
+								const int32 Level = Settings->GetOverallScalabilityLevel();
+								Settings->SetOverallScalabilityLevel(Level < 0 || Level >= 3 ? 0 : Level + 1);
+								Settings->ApplySettings(false);
+								Settings->SaveSettings();
+							}
+						}, false, 48.f, 15)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						LivreurUI::MakeDynamicButton([]()
+						{
+							const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+							const float Limit = Settings ? Settings->GetFrameRateLimit() : 0.f;
+							return Limit > 0.f ? FString::Printf(TEXT("Images par seconde : %d max"), FMath::RoundToInt(Limit)) : FString(TEXT("Images par seconde : illimité"));
+						},
+						[]()
+						{
+							if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+							{
+								const float Limit = Settings->GetFrameRateLimit();
+								const float Next = Limit <= 0.f ? 30.f : (Limit < 45.f ? 60.f : (Limit < 90.f ? 120.f : 0.f));
+								Settings->SetFrameRateLimit(Next);
+								Settings->ApplySettings(false);
+								Settings->SaveSettings();
 							}
 						}, false, 48.f, 15)
 					]

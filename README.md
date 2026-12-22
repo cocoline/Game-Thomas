@@ -163,6 +163,29 @@ Sapins à étages, feuillus en grappes (quelques-uns aux couleurs d'automne), ro
 nuages qui dérivent et montagnes enneigées à l'horizon. Le bon de livraison affiche de vraies étoiles dorées
 qui apparaissent une à une (demi-étoiles comprises).
 
+### Embellissements
+- Lumière de fin d'après-midi : soleil plus chaud et rasant, ombres adoucies, rayons de soleil, brume bleutée
+  à l'horizon, ciel qui renvoie le vert de la prairie.
+- Étalonnage de l'image : couleurs plus franches, léger contraste, halo lumineux, coins légèrement assombris,
+  ombres de contact plus marquées.
+- Prairie : nuances d'herbe au sol, touffes d'herbe et fleurs sauvages ; bouleaux, buissons à baies rouges.
+- Maisons : clôtures blanches autour des jardins, encadrements et appuis de fenêtres, jardinières fleuries,
+  cheminées, seuils et paillassons, buissons en façade ; climatiseurs sur les toits des bureaux.
+- Nuages plus nombreux, plus ronds, avec un ventre gris.
+
+### Performances
+- **Un matériau par couleur** pour tout le jeu (au lieu d'un par pièce).
+- **Décor regroupé en instances** : les pièces immobiles de même forme et de même couleur (ville, maisons,
+  dépôt) sont fusionnées. Des milliers d'appels de dessin deviennent quelques centaines.
+- Petits détails sans ombre et masqués au loin (herbe, fleurs, clôtures, oiseaux).
+- Animations coupées hors de l'écran (client, tapis roulant, drapeaux) ; habitants, voitures et oiseaux
+  éloignés mis à jour moins souvent.
+- Recherche des joueurs et camions faite une seule fois par image pour toute l'ambiance.
+- HUD : objectif et état des meubles mis en cache au lieu d'être recalculés à chaque image.
+- Textes 3D reconstruits seulement quand ils changent ; formes et matériau de base chargés une seule fois.
+- Menu pause : **Qualité graphique** (Basse / Moyenne / Haute / Épique) et **limite d'images par seconde**
+  (30 / 60 / 120 / illimité), enregistrées pour les prochaines parties.
+
 ### Confort
 - L'objet porté devient **semi-transparent** pour voir où le poser.
 - **Musiques et sons** générés par le jeu (outils, moteur, chocs, livraisons, montée de niveau…).

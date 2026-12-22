@@ -127,6 +127,56 @@ void AClientHouse::BuildGeometry()
 	AddShape(this, SceneRoot, EShape::Cube, FVector(0, -W * 0.5f - 1.f, 170.f), FVector(D * 0.5f, 3, 110), Glass, false);
 	AddShape(this, SceneRoot, EShape::Cube, FVector(0, W * 0.5f + 1.f, 170.f), FVector(D * 0.5f, 3, 110), Glass, false);
 
+	// Encadrements, appuis et jardinières fleuries des fenêtres de façade
+	const float WinW = FMath::Min(SegW - 80.f, 300.f);
+	const FLinearColor Frame = LivreurData::SRGB(245, 242, 235);
+	const FLinearColor Planter = LivreurData::SRGB(140, 90, 55);
+	static const uint8 HouseFlowers[4][3] = { { 235, 60, 80 }, { 250, 205, 45 }, { 245, 245, 250 }, { 175, 95, 210 } };
+	for (float Side : { -1.f, 1.f })
+	{
+		const float Y = Side * WinY;
+		AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 3.f, Y, 170.f), FVector(3, 6, 110), Frame, false);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 3.f, Y, 170.f), FVector(3, WinW, 6), Frame, false);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 3.f, Y, 228.f), FVector(6, WinW + 16.f, 8), Frame, false);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 10.f, Y, 111.f), FVector(20, WinW + 20.f, 6), Frame, false);
+		if (!bOffice)
+		{
+			AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 18.f, Y, 98.f), FVector(22, WinW, 20), Planter, false);
+			const int32 NumFlowers = FMath::Max(2, FMath::FloorToInt(WinW / 32.f));
+			for (int32 k = 0; k < NumFlowers; ++k)
+			{
+				const float FY = Y - WinW * 0.5f + (k + 0.5f) * WinW / NumFlowers;
+				const uint8* C = HouseFlowers[(HouseIndex + k) % 4];
+				AddShape(this, SceneRoot, EShape::Sphere, FVector(D * 0.5f + 18.f, FY, 112.f), FVector(20, 20, 14), LivreurData::SRGB(70, 135, 55), false);
+				AddShape(this, SceneRoot, EShape::Sphere, FVector(D * 0.5f + 22.f, FY + 4.f, 121.f), FVector(10, 10, 10), LivreurData::SRGB(C[0], C[1], C[2]), false);
+			}
+		}
+	}
+	// Seuil de porte et paillasson
+	AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 40.f, 0, 3.f), FVector(70, DoorW + 40.f, 6), LivreurData::SRGB(185, 180, 170), false);
+	AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 40.f, 0, 6.5f), FVector(45, 120, 1), LivreurData::SRGB(150, 60, 45), false);
+	if (!bOffice)
+	{
+		// Cheminée en briques sur le toit
+		const FLinearColor Brick = LivreurData::SRGB(165, 75, 55);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(-D * 0.25f, W * 0.28f, H + 120.f), FVector(70, 70, 170), Brick, false);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(-D * 0.25f, W * 0.28f, H + 210.f), FVector(84, 84, 14), LivreurData::SRGB(120, 60, 45), false);
+		// Buissons ronds aux coins de la façade
+		for (float Side : { -1.f, 1.f })
+		{
+			AddShape(this, SceneRoot, EShape::Sphere, FVector(D * 0.5f + 60.f, Side * (W * 0.5f - 40.f), 40.f), FVector(110, 110, 90), LivreurData::SRGB(65, 130, 55), false);
+		}
+	}
+	else
+	{
+		// Bureaux : climatiseurs et bordure de toit
+		const FLinearColor Metal = LivreurData::SRGB(170, 175, 180);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(-D * 0.2f, -W * 0.2f, H + 60.f), FVector(160, 120, 70), Metal, false);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(-D * 0.2f, W * 0.15f, H + 55.f), FVector(120, 120, 60), Metal, false);
+		AddShape(this, SceneRoot, EShape::Cylindre, FVector(-D * 0.2f, -W * 0.2f, H + 97.f), FVector(80, 80, 6), LivreurData::SRGB(60, 62, 70), false);
+		AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 40.f, 0, H + 34.f), FVector(8, W + 80.f, 20), Trim, false);
+	}
+
 	// Allée et boîte aux lettres
 	AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 450.f, 0, 1.f), FVector(900.f, 200.f, 2.f), LivreurData::SRGB(170, 165, 155), false);
 	AddShape(this, SceneRoot, EShape::Cube, FVector(D * 0.5f + 700.f, -200.f, 55.f), FVector(8, 8, 110), Trim);
@@ -151,6 +201,9 @@ void AClientHouse::BuildGeometry()
 
 	// Client devant la maison (le GPS guide jusqu'à lui)
 	NpcRoot->SetRelativeLocation(FVector(D * 0.5f + 170.f, 270.f, 0.f));
+
+	// Optimisation : les ~60 pièces de la maison sont regroupées par forme et couleur.
+	LivreurStatics::MergeStaticShapes(this);
 }
 
 void AClientHouse::UpdateClientVisuals()
@@ -182,9 +235,9 @@ void AClientHouse::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
-	if (ClientIndex >= 0)
+	if (ClientIndex >= 0 && WasRecentlyRendered(0.25f))
 	{
-		// Le client trépigne d'impatience
+		// Le client trépigne d'impatience (seulement s'il est à l'écran)
 		LivreurMannequin::Animate(Npc, Time * 3.f, 0.12f, false, false);
 	}
 }

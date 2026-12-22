@@ -7,6 +7,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
@@ -72,26 +73,57 @@ ALivreurWorldBuilder::ALivreurWorldBuilder()
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(SceneRoot);
 	Sun->SetMobility(EComponentMobility::Movable);
-	// Lumière douce et chaude du style low poly : soleil un peu rasant, ombres franches
-	Sun->SetRelativeRotation(FRotator(-38.f, 35.f, 0.f));
-	Sun->SetIntensity(8.5f);
-	Sun->SetLightColor(FLinearColor(1.f, 0.93f, 0.82f));
+	// Lumière de fin d'après-midi : soleil chaud un peu rasant, ombres longues aux bords adoucis
+	Sun->SetRelativeRotation(FRotator(-33.f, 35.f, 0.f));
+	Sun->SetIntensity(9.f);
+	Sun->SetLightColor(FLinearColor(1.f, 0.9f, 0.76f));
 	Sun->bAtmosphereSunLight = true;
 	Sun->SetCastShadows(true);
+	Sun->SetLightSourceAngle(1.4f);
+	Sun->bEnableLightShaftBloom = true; // rayons de soleil dans le ciel
+	Sun->BloomScale = 0.12f;
+	Sun->BloomThreshold = 4.f;
 
 	SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
 	SkyLight->SetupAttachment(SceneRoot);
 	SkyLight->SetMobility(EComponentMobility::Movable);
 	SkyLight->bRealTimeCapture = true;
-	SkyLight->Intensity = 1.45f;
+	SkyLight->Intensity = 1.5f;
+	SkyLight->SetLowerHemisphereColor(FLinearColor(0.25f, 0.3f, 0.2f)); // rebond vert de la prairie
 
 	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(SceneRoot);
 
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
 	Fog->SetupAttachment(SceneRoot);
-	Fog->SetFogDensity(0.0035f);
-	Fog->SetFogInscatteringColor(FLinearColor(0.55f, 0.68f, 0.9f));
+	Fog->SetFogDensity(0.0028f);
+	Fog->SetFogHeightFalloff(0.12f);
+	Fog->SetStartDistance(2500.f); // le décor proche reste net, l'horizon se perd dans une brume bleutée
+	Fog->SetFogInscatteringColor(FLinearColor(0.58f, 0.7f, 0.92f));
+
+	// Étalonnage façon carte postale : couleurs franches, léger halo et coins assombris
+	PostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostProcess"));
+	PostProcess->SetupAttachment(SceneRoot);
+	PostProcess->bUnbound = true;
+	FPostProcessSettings& PP = PostProcess->Settings;
+	PP.bOverride_ColorSaturation = true;
+	PP.ColorSaturation = FVector4(1.14f, 1.14f, 1.14f, 1.f);
+	PP.bOverride_ColorContrast = true;
+	PP.ColorContrast = FVector4(1.07f, 1.07f, 1.07f, 1.f);
+	PP.bOverride_SceneColorTint = true;
+	PP.SceneColorTint = FLinearColor(1.f, 0.985f, 0.95f);
+	PP.bOverride_BloomIntensity = true;
+	PP.BloomIntensity = 0.45f;
+	PP.bOverride_VignetteIntensity = true;
+	PP.VignetteIntensity = 0.32f;
+	PP.bOverride_AmbientOcclusionIntensity = true;
+	PP.AmbientOcclusionIntensity = 0.7f;
+	PP.bOverride_AmbientOcclusionRadius = true;
+	PP.AmbientOcclusionRadius = 110.f;
+	PP.bOverride_AutoExposureSpeedUp = true;
+	PP.AutoExposureSpeedUp = 2.f;
+	PP.bOverride_AutoExposureSpeedDown = true;
+	PP.AutoExposureSpeedDown = 1.5f;
 }
 
 void ALivreurWorldBuilder::BeginPlay()
@@ -102,6 +134,10 @@ void ALivreurWorldBuilder::BeginPlay()
 	BuildDistrict(0);
 	BuiltDistricts = 1;
 	BuildVegetation();
+	BuildMeadow();
+	// Optimisation : les milliers de pièces de décor sont regroupées en maillages instanciés.
+	const int32 Merged = LivreurStatics::MergeStaticShapes(this);
+	UE_LOG(LogTemp, Log, TEXT("Meubl'Express : %d pièces de décor regroupées en instances."), Merged);
 }
 
 void ALivreurWorldBuilder::HideMapLeftovers()
@@ -187,6 +223,7 @@ void ALivreurWorldBuilder::Tick(float DeltaSeconds)
 	{
 		BuildDistrict(BuiltDistricts);
 		++BuiltDistricts;
+		LivreurStatics::MergeStaticShapes(this);
 	}
 }
 
@@ -259,7 +296,7 @@ void ALivreurWorldBuilder::BuildGround()
 		Snow->SetCastShadow(false);
 	}
 	// Nuages low poly : grappes de sphères à facettes, blanches, qui dérivent lentement (voir Tick)
-	for (int32 i = 0; i < 14; ++i)
+	for (int32 i = 0; i < 18; ++i)
 	{
 		USceneComponent* Cloud = NewObject<USceneComponent>(this);
 		Cloud->SetMobility(EComponentMobility::Movable);
@@ -267,15 +304,35 @@ void ALivreurWorldBuilder::BuildGround()
 		Cloud->RegisterComponent();
 		AddInstanceComponent(Cloud);
 		Cloud->SetRelativeLocation(FVector(Rand.FRandRange(-20000.f, 30000.f), Rand.FRandRange(-20000.f, 20000.f), Rand.FRandRange(5500.f, 8000.f)));
-		const int32 Puffs = Rand.RandRange(3, 5);
-		for (int32 k = 0; k < Puffs; ++k)
+		// Un seul maillage instancié par nuage (une grappe de boules à facettes au ventre aplati)
+		UInstancedStaticMeshComponent* Puffs = NewObject<UInstancedStaticMeshComponent>(this);
+		Puffs->SetMobility(EComponentMobility::Movable);
+		Puffs->SetStaticMesh(GetShapeMesh(EShape::Sphere));
+		DisableCollision(Puffs);
+		Puffs->SetCastShadow(false);
+		Puffs->SetupAttachment(Cloud);
+		Puffs->RegisterComponent();
+		AddInstanceComponent(Puffs);
+		SetColor(Puffs, FLinearColor(0.97f, 0.98f, 1.f));
+		const int32 NumPuffs = Rand.RandRange(4, 7);
+		for (int32 k = 0; k < NumPuffs; ++k)
 		{
-			const float PS = Rand.FRandRange(700.f, 1300.f);
-			UStaticMeshComponent* Puff = AddShape(this, Cloud, EShape::Sphere, FVector((k - Puffs * 0.5f) * 650.f, Rand.FRandRange(-250.f, 250.f), Rand.FRandRange(-120.f, 200.f)),
-				FVector(PS * 1.3f, PS, PS * 0.7f), FLinearColor(0.97f, 0.98f, 1.f), false);
-			Puff->SetRelativeRotation(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f));
-			Puff->SetCastShadow(false);
+			const float PS = Rand.FRandRange(700.f, 1300.f) * (1.f - FMath::Abs(k - NumPuffs * 0.5f) / NumPuffs * 0.6f);
+			Puffs->AddInstance(FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f),
+				FVector((k - NumPuffs * 0.5f) * 560.f, Rand.FRandRange(-260.f, 260.f), Rand.FRandRange(-60.f, 260.f)),
+				FVector(PS * 1.3f, PS, PS * 0.7f) / 100.f));
 		}
+		// Ventre plat et légèrement gris
+		UInstancedStaticMeshComponent* Belly = NewObject<UInstancedStaticMeshComponent>(this);
+		Belly->SetMobility(EComponentMobility::Movable);
+		Belly->SetStaticMesh(GetShapeMesh(EShape::Cylindre));
+		DisableCollision(Belly);
+		Belly->SetCastShadow(false);
+		Belly->SetupAttachment(Cloud);
+		Belly->RegisterComponent();
+		AddInstanceComponent(Belly);
+		SetColor(Belly, FLinearColor(0.86f, 0.88f, 0.93f));
+		Belly->AddInstance(FTransform(FRotator::ZeroRotator, FVector(0.f, 0.f, -320.f), FVector(NumPuffs * 5.2f, 9.f, 1.2f)));
 		Clouds.Add(Cloud);
 	}
 }
@@ -307,10 +364,15 @@ void ALivreurWorldBuilder::BuildVegetation()
 	UInstancedStaticMeshComponent* Autumn = MakeInstanced(EShape::Sphere, LivreurData::SRGB(225, 140, 50), false);
 	UInstancedStaticMeshComponent* Rocks = MakeInstanced(EShape::Sphere, LivreurData::SRGB(130, 130, 140), true);
 	UInstancedStaticMeshComponent* Bushes = MakeInstanced(EShape::Sphere, LivreurData::SRGB(70, 135, 55), false);
+	UInstancedStaticMeshComponent* BirchTrunks = MakeInstanced(EShape::Cylindre, LivreurData::SRGB(235, 230, 220), true);
+	UInstancedStaticMeshComponent* BirchLeaves = MakeInstanced(EShape::Sphere, LivreurData::SRGB(150, 190, 70), false);
+	UInstancedStaticMeshComponent* Berries = MakeInstanced(EShape::Sphere, LivreurData::SRGB(220, 50, 60), false);
+	Berries->SetCastShadow(false);
+	Berries->SetCullDistances(0, 6000);
 
 	FRandomStream Rand(1234);
 	int32 Placed = 0;
-	for (int32 Try = 0; Try < 2500 && Placed < 260; ++Try)
+	for (int32 Try = 0; Try < 3000 && Placed < 320; ++Try)
 	{
 		const FVector2D P(Rand.FRandRange(-12000.f, 23000.f), Rand.FRandRange(-12000.f, 12000.f));
 		if (!IsFreeSpot(P, 0.f))
@@ -320,9 +382,17 @@ void ALivreurWorldBuilder::BuildVegetation()
 		++Placed;
 		const float S = Rand.FRandRange(0.8f, 1.4f);
 		const FVector Base(P.X, P.Y, 0.f);
-		Trunks->AddInstance(FTransform(FRotator::ZeroRotator, Base + FVector(0, 0, 150.f * S), FVector(0.35f * S, 0.35f * S, 3.f * S)));
 		const FRotator Yaw(0.f, Rand.FRandRange(0.f, 360.f), 0.f);
 		const float Kind = Rand.FRand();
+		if (Kind >= 0.5f && Kind < 0.64f)
+		{
+			// Bouleau : tronc blanc fin et houppier clair, haut et étroit
+			BirchTrunks->AddInstance(FTransform(FRotator(Rand.FRandRange(-4.f, 4.f), 0.f, Rand.FRandRange(-4.f, 4.f)), Base + FVector(0, 0, 210.f * S), FVector(0.22f * S, 0.22f * S, 4.2f * S)));
+			BirchLeaves->AddInstance(FTransform(Yaw, Base + FVector(0, 0, 470.f * S), FVector(1.7f * S, 1.7f * S, 2.9f * S)));
+			BirchLeaves->AddInstance(FTransform(Yaw + FRotator(0.f, 50.f, 0.f), Base + Yaw.RotateVector(FVector(40.f, 30.f, 360.f)) * S, FVector(1.2f * S, 1.2f * S, 1.6f * S)));
+			continue;
+		}
+		Trunks->AddInstance(FTransform(FRotator::ZeroRotator, Base + FVector(0, 0, 150.f * S), FVector(0.35f * S, 0.35f * S, 3.f * S)));
 		if (Kind < 0.5f)
 		{
 			// Feuillu low poly : grappe de 3 boules à facettes (parfois aux couleurs d'automne)
@@ -360,7 +430,120 @@ void ALivreurWorldBuilder::BuildVegetation()
 		{
 			const float S = Rand.FRandRange(0.7f, 1.3f);
 			Bushes->AddInstance(FTransform(Rot, FVector(P.X, P.Y, 35.f * S), FVector(1.4f * S, 1.2f * S, 0.9f * S)));
+			if (Rand.FRand() < 0.35f)
+			{
+				// Quelques baies rouges sur le buisson
+				for (int32 k = 0; k < 4; ++k)
+				{
+					const FVector Dir = FRotator(Rand.FRandRange(10.f, 50.f), Rand.FRandRange(0.f, 360.f), 0.f).Vector();
+					Berries->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, 35.f * S) + Dir * FVector(66.f, 56.f, 42.f) * S, FVector(0.09f)));
+				}
+			}
 		}
+	}
+}
+
+void ALivreurWorldBuilder::BuildMeadow()
+{
+	// Grandes taches d'herbe de nuances différentes : le sol n'est plus d'un vert uniforme.
+	// (juste au-dessus du sol, sous les routes, trottoirs et planchers)
+	UInstancedStaticMeshComponent* Patches[3] = {
+		MakeInstanced(EShape::Cylindre, LivreurData::SRGB(104, 150, 74), false),
+		MakeInstanced(EShape::Cylindre, LivreurData::SRGB(86, 128, 62), false),
+		MakeInstanced(EShape::Cylindre, LivreurData::SRGB(122, 156, 78), false) };
+	for (UInstancedStaticMeshComponent* P : Patches)
+	{
+		P->SetCastShadow(false);
+	}
+	FRandomStream Rand(4242);
+	for (int32 i = 0; i < 260; ++i)
+	{
+		const FVector2D P(Rand.FRandRange(-WbWorldHalf + 800.f, WbWorldHalf - 800.f), Rand.FRandRange(-WbWorldHalf + 800.f, WbWorldHalf - 800.f));
+		const float S = Rand.FRandRange(6.f, 20.f);
+		Patches[i % 3]->AddInstance(FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), FVector(P.X, P.Y, 0.15f + (i % 3) * 0.08f),
+			FVector(S * Rand.FRandRange(0.6f, 1.4f), S, 0.003f)));
+	}
+
+	// Touffes d'herbe (petits cônes à facettes) et fleurs sauvages, qui disparaissent au loin
+	UInstancedStaticMeshComponent* Tufts[2] = {
+		MakeInstanced(EShape::Cone, LivreurData::SRGB(80, 140, 55), false),
+		MakeInstanced(EShape::Cone, LivreurData::SRGB(120, 165, 60), false) };
+	const FLinearColor FlowerColors[] = { LivreurData::SRGB(240, 70, 90), LivreurData::SRGB(255, 215, 50), LivreurData::SRGB(250, 250, 255),
+		LivreurData::SRGB(170, 100, 220), LivreurData::SRGB(255, 140, 40) };
+	UInstancedStaticMeshComponent* Flowers[5];
+	for (int32 c = 0; c < 5; ++c)
+	{
+		Flowers[c] = MakeInstanced(EShape::Sphere, FlowerColors[c], false);
+	}
+	for (UInstancedStaticMeshComponent* T : Tufts)
+	{
+		T->SetCastShadow(false);
+		T->SetCullDistances(0, 6500);
+	}
+	for (UInstancedStaticMeshComponent* F : Flowers)
+	{
+		F->SetCastShadow(false);
+		F->SetCullDistances(0, 5500);
+	}
+
+	int32 Clumps = 0;
+	for (int32 Try = 0; Try < 6000 && Clumps < 900; ++Try)
+	{
+		const FVector2D P(Rand.FRandRange(-13000.f, 24000.f), Rand.FRandRange(-13000.f, 13000.f));
+		if (!IsFreeSpot(P, 0.f))
+		{
+			continue;
+		}
+		++Clumps;
+		const bool bFlowers = Rand.FRand() < 0.3f;
+		const int32 Count = Rand.RandRange(3, 6);
+		const int32 Col = Rand.RandRange(0, 4);
+		for (int32 k = 0; k < Count; ++k)
+		{
+			const FVector L(P.X + Rand.FRandRange(-70.f, 70.f), P.Y + Rand.FRandRange(-70.f, 70.f), 0.f);
+			const float H = Rand.FRandRange(18.f, 40.f);
+			Tufts[k % 2]->AddInstance(FTransform(FRotator(Rand.FRandRange(-12.f, 12.f), Rand.FRandRange(0.f, 360.f), Rand.FRandRange(-12.f, 12.f)),
+				L + FVector(0, 0, H * 0.5f), FVector(0.1f, 0.1f, H / 100.f)));
+			if (bFlowers)
+			{
+				Flowers[Col]->AddInstance(FTransform(FRotator::ZeroRotator, L + FVector(Rand.FRandRange(-15.f, 15.f), Rand.FRandRange(-15.f, 15.f), H + 4.f), FVector(0.1f, 0.1f, 0.07f)));
+			}
+		}
+	}
+}
+
+void ALivreurWorldBuilder::BuildFences(int32 District)
+{
+	// Clôtures blanches à piquets autour des jardins (sans collision : jamais bloquantes)
+	UInstancedStaticMeshComponent* Posts = MakeInstanced(EShape::Cube, LivreurData::SRGB(245, 242, 235), false);
+	UInstancedStaticMeshComponent* Rails = MakeInstanced(EShape::Cube, LivreurData::SRGB(235, 232, 225), false);
+	Posts->SetCullDistances(0, 9000);
+	Rails->SetCullDistances(0, 9000);
+	for (const FHouseDef& H : LivreurData::GetHouses())
+	{
+		if (H.District != District || H.Kind == EClientKind::Entreprise) { continue; }
+		const FTransform T(FRotator(0.f, H.Yaw, 0.f), H.Location);
+		const float Back = -H.Depth * 0.5f - 260.f;
+		const float Front = H.Depth * 0.5f + 80.f;
+		const float Side = H.Width * 0.5f + 260.f;
+		auto Line = [&](const FVector& A, const FVector& B)
+		{
+			const float Len = FVector::Dist(A, B);
+			const int32 N = FMath::Max(1, FMath::RoundToInt(Len / 45.f));
+			const FRotator Rot = (B - A).Rotation() + FRotator(0.f, H.Yaw, 0.f);
+			for (int32 i = 0; i <= N; ++i)
+			{
+				const FVector P = FMath::Lerp(A, B, (float)i / N);
+				Posts->AddInstance(FTransform(Rot, T.TransformPosition(P + FVector(0, 0, 45.f)), FVector(0.06f, 0.08f, 0.9f)));
+			}
+			for (float Z : { 30.f, 65.f })
+			{
+				Rails->AddInstance(FTransform(Rot, T.TransformPosition((A + B) * 0.5f + FVector(0, 0, Z)), FVector(Len / 100.f, 0.03f, 0.07f)));
+			}
+		};
+		Line(FVector(Back, -Side, 0.f), FVector(Back, Side, 0.f));
+		Line(FVector(Back, -Side, 0.f), FVector(Front, -Side, 0.f));
+		Line(FVector(Back, Side, 0.f), FVector(Front, Side, 0.f));
 	}
 }
 
@@ -475,6 +658,8 @@ void ALivreurWorldBuilder::BuildDistrict(int32 District)
 			Bushes->AddInstance(FTransform(FRotator::ZeroRotator, T.TransformPosition(FVector(H.Depth * 0.5f + 80.f, Y, 35.f)), FVector(1.1f, 1.1f, 0.8f)));
 		}
 	}
+
+	BuildFences(District);
 
 	if (District == 0)
 	{

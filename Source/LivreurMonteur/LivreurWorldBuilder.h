@@ -10,6 +10,7 @@ class USkyLightComponent;
 class USkyAtmosphereComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
+class UPostProcessComponent;
 
 /**
  * Génère la ville à l'exécution : sol, routes, trottoirs, arbres, lampadaires,
@@ -32,6 +33,10 @@ protected:
 	/** Routes, trottoirs, marquages, lampadaires et panneaux d'un quartier. */
 	void BuildDistrict(int32 District);
 	void BuildVegetation();
+	/** Prairie : nuances d'herbe, touffes et fleurs sauvages (instanciées, peu coûteuses). */
+	void BuildMeadow();
+	/** Clôtures blanches autour des jardins des maisons d'un quartier. */
+	void BuildFences(int32 District);
 	/** Bancs, poubelles et jardinières le long des trottoirs d'une route. */
 	void BuildStreetFurniture(int32 RoadIndex, FRandomStream& Rand);
 	/** Petit parc avec fontaine (centre-ville). */
@@ -45,6 +50,8 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USkyAtmosphereComponent> Atmosphere;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UExponentialHeightFogComponent> Fog;
+	/** Étalonnage de l'image : couleurs, contraste, halo lumineux, vignettage. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPostProcessComponent> PostProcess;
 	/** Nuages low poly qui dérivent dans le ciel. */
 	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Clouds;
 

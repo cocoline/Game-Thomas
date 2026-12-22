@@ -41,6 +41,8 @@ protected:
 
 	/** Objectif actuel (dépôt, cartons à charger, client). */
 	FVector GetObjective(ALivreurGameState* GS, FString& OutLabel) const;
+	/** Calcul réel de l'objectif (GetObjective le met en cache 5 fois par seconde). */
+	FVector ComputeObjective(ALivreurGameState* GS, FString& OutLabel) const;
 
 	void Text(const FString& Str, float X, float Y, const FLinearColor& Color, UFont* Font, float Scale = 1.f, bool bCenter = false);
 	/** Taille à l'écran d'un texte dessiné avec Text() (Scale sans le facteur UI). */
@@ -71,4 +73,13 @@ protected:
 	// GPS
 	TArray<FVector2D> GpsPath;
 	float GpsTimer = 0.f;
+
+	// Caches (optimisation : ces informations changent rarement, inutile de parcourir le monde à chaque image)
+	mutable FVector CachedObjective = FVector::ZeroVector;
+	mutable FString CachedObjectiveLabel;
+	mutable double ObjectiveCacheTime = -1.0;
+	TArray<FString> CachedItemLines;
+	TArray<FLinearColor> CachedItemColors;
+	double ItemCacheTime = -1.0;
+	int32 ItemCacheContract = -1;
 };

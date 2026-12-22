@@ -352,10 +352,19 @@ void ALivreurHUD::DrawContract(ALivreurGameState* GS)
 	const FClientDef* Client = LivreurData::GetClient(C.ClientIndex);
 	const TArray<FHouseDef>& HouseDefs = LivreurData::GetHouses();
 
-	// Etat de chaque meuble
-	TArray<FString> ItemLines;
-	TArray<FLinearColor> ItemColors;
-	for (int32 Item = 0; Item < C.Items.Num(); ++Item)
+	// Etat de chaque meuble (recalculé 4 fois par seconde)
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	const bool bRefreshItems = ItemCacheContract != C.Id || Now - ItemCacheTime > 0.25 || Now < ItemCacheTime;
+	TArray<FString>& ItemLines = CachedItemLines;
+	TArray<FLinearColor>& ItemColors = CachedItemColors;
+	if (bRefreshItems)
+	{
+		ItemCacheContract = C.Id;
+		ItemCacheTime = Now;
+		ItemLines.Reset();
+		ItemColors.Reset();
+	}
+	for (int32 Item = 0; bRefreshItems && Item < C.Items.Num(); ++Item)
 	{
 		const FFurnitureDef* Def = LivreurData::FindFurniture(C.Items[Item]);
 		if (!Def) { continue; }
@@ -639,6 +648,18 @@ void ALivreurHUD::DrawHelp()
 }
 
 FVector ALivreurHUD::GetObjective(ALivreurGameState* GS, FString& OutLabel) const
+{
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (ObjectiveCacheTime < 0.0 || Now - ObjectiveCacheTime > 0.2 || Now < ObjectiveCacheTime)
+	{
+		ObjectiveCacheTime = Now;
+		CachedObjective = ComputeObjective(GS, CachedObjectiveLabel);
+	}
+	OutLabel = CachedObjectiveLabel;
+	return CachedObjective;
+}
+
+FVector ALivreurHUD::ComputeObjective(ALivreurGameState* GS, FString& OutLabel) const
 {
 	FVector Target = LivreurLayout::BoardTransform().GetLocation();
 	OutLabel = TEXT("Dépôt : choisir une commande");

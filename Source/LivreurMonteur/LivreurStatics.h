@@ -31,8 +31,20 @@ namespace LivreurStatics
 	FLinearColor Stylize(const FLinearColor& Color);
 	UMaterialInterface* GetBaseMaterial();
 
-	/** Applique une couleur via un Material Instance Dynamic (paramètre "Color" de BasicShapeMaterial). */
+	/** Applique une couleur : matériau partagé par couleur (paramètre "Color" de BasicShapeMaterial). */
 	void SetColor(UPrimitiveComponent* Comp, const FLinearColor& Color);
+
+	/** Matériau partagé d'une couleur (créé une seule fois pour tout le jeu). */
+	UMaterialInterface* GetColorMaterial(const FLinearColor& Color);
+	bool IsSharedColorMaterial(const UMaterialInterface* Material);
+
+	/**
+	 * Optimisation : regroupe les formes de décor immobiles d'un acteur (même forme, même couleur)
+	 * en maillages instanciés — un seul appel de dessin par groupe au lieu d'un par pièce.
+	 * Ne touche qu'aux formes ajoutées par AddShape directement sous la racine, visibles et sans tag.
+	 * Retourne le nombre de pièces fusionnées.
+	 */
+	int32 MergeStaticShapes(AActor* Owner, const TSet<const USceneComponent*>& Keep = TSet<const USceneComponent*>());
 
 	/** Règle mesh, position (centre) et échelle (taille en cm) d'un composant. Utilisable dans un constructeur. */
 	void ConfigureShape(UStaticMeshComponent* Comp, EShape Shape, const FVector& Center, const FVector& SizeCm, const FRotator& Rotation = FRotator::ZeroRotator);

@@ -11,6 +11,7 @@
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
+#include "Components/InstancedStaticMeshComponent.h"
 
 namespace
 {
@@ -224,6 +225,13 @@ FLinearColor LivreurStatics::Stylize(const FLinearColor& Color)
 
 UStaticMesh* LivreurStatics::GetShapeMesh(EShape Shape)
 {
+	// Optimisation : chaque forme n'est cherchée qu'une fois (appelé des milliers de fois en construisant la ville).
+	static TWeakObjectPtr<UStaticMesh> StShapeCache[4];
+	const int32 Index = FMath::Clamp((int32)Shape, 0, 3);
+	if (StShapeCache[Index].IsValid())
+	{
+		return StShapeCache[Index].Get();
+	}
 	const TCHAR* Path = TEXT("/Engine/BasicShapes/Cube.Cube");
 	switch (Shape)
 	{
@@ -232,12 +240,59 @@ UStaticMesh* LivreurStatics::GetShapeMesh(EShape Shape)
 	case EShape::Cone:     Path = TEXT("/Engine/BasicShapes/Cone.Cone"); break;
 	default: break;
 	}
-	return LoadObject<UStaticMesh>(nullptr, Path);
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Path);
+	StShapeCache[Index] = Mesh;
+	return Mesh;
 }
 
 UMaterialInterface* LivreurStatics::GetBaseMaterial()
 {
-	return LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	static TWeakObjectPtr<UMaterialInterface> StBase;
+	if (!StBase.IsValid())
+	{
+		StBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	}
+	return StBase.Get();
+}
+
+namespace
+{
+	/** Matériaux partagés par couleur (clé = couleur stylisée sur 8 bits). */
+	TMap<uint32, UMaterialInstanceDynamic*>& StColorCache()
+	{
+		static TMap<uint32, UMaterialInstanceDynamic*> Cache;
+		return Cache;
+	}
+}
+
+UMaterialInterface* LivreurStatics::GetColorMaterial(const FLinearColor& Color)
+{
+	const FLinearColor Styled = Stylize(Color);
+	const uint32 Key = Styled.ToFColor(false).DWColor();
+	TMap<uint32, UMaterialInstanceDynamic*>& Cache = StColorCache();
+	if (UMaterialInstanceDynamic** Found = Cache.Find(Key))
+	{
+		if (IsValid(*Found))
+		{
+			return *Found;
+		}
+	}
+	UMaterialInterface* Base = GetBaseMaterial();
+	if (!Base)
+	{
+		return nullptr;
+	}
+	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, GetTransientPackage());
+	MID->SetVectorParameterValue(TEXT("Color"), Styled);
+	MID->AddToRoot(); // partagé entre toutes les parties : jamais détruit
+	Cache.Add(Key, MID);
+	return MID;
+}
+
+bool LivreurStatics::IsSharedColorMaterial(const UMaterialInterface* Material)
+{
+	const UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Material);
+	return MID && MID->GetOuter() == GetTransientPackage() && MID->Parent == GetBaseMaterial();
 }
 
 void LivreurStatics::SetColor(UPrimitiveComponent* Comp, const FLinearColor& Color)
@@ -248,18 +303,116 @@ void LivreurStatics::SetColor(UPrimitiveComponent* Comp, const FLinearColor& Col
 	}
 	// Style low poly : les formes rondes passent en version à facettes
 	ApplyLowPoly(Cast<UStaticMeshComponent>(Comp));
-	UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Comp->GetMaterial(0));
-	if (!MID)
+	// Optimisation : un seul matériau par couleur pour tout le jeu (au lieu d'un par pièce).
+	// Les pièces de même forme et de même couleur sont ainsi dessinées ensemble par le moteur.
+	UMaterialInterface* Current = Comp->GetMaterial(0);
+	UMaterialInstanceDynamic* Own = Cast<UMaterialInstanceDynamic>(Current);
+	if (Own && !IsSharedColorMaterial(Own) && Own->Parent != GetBaseMaterial())
 	{
-		UMaterialInterface* Base = GetBaseMaterial();
-		if (!Base)
-		{
-			return;
-		}
-		MID = UMaterialInstanceDynamic::Create(Base, Comp);
-		Comp->SetMaterial(0, MID);
+		// Matériau spécial (objet porté en transparence) : on garde l'ancien comportement.
+		Own->SetVectorParameterValue(TEXT("Color"), Stylize(Color));
+		return;
 	}
-	MID->SetVectorParameterValue(TEXT("Color"), Stylize(Color));
+	if (UMaterialInterface* Shared = GetColorMaterial(Color))
+	{
+		if (Shared != Current)
+		{
+			Comp->SetMaterial(0, Shared);
+		}
+	}
+}
+
+int32 LivreurStatics::MergeStaticShapes(AActor* Owner, const TSet<const USceneComponent*>& Keep)
+{
+	if (!Owner || !Owner->GetRootComponent() || !Owner->GetWorld() || !Owner->GetWorld()->IsGameWorld())
+	{
+		return 0;
+	}
+	USceneComponent* Root = Owner->GetRootComponent();
+	struct FStGroup
+	{
+		UStaticMesh* Mesh = nullptr;
+		UMaterialInterface* Material = nullptr;
+		bool bCollision = false;
+		bool bShadow = true;
+		float MaxSize = 0.f;
+		TArray<FTransform> Transforms;
+	};
+	TMap<FString, FStGroup> Groups;
+	TArray<UStaticMeshComponent*> ToDestroy;
+
+	TArray<UStaticMeshComponent*> Meshes;
+	Owner->GetComponents<UStaticMeshComponent>(Meshes);
+	for (UStaticMeshComponent* C : Meshes)
+	{
+		// Seulement les formes de décor : ajoutées à l'exécution, directement sous la racine, visibles, sans tag.
+		if (!C || C->GetClass() != UStaticMeshComponent::StaticClass() || C->CreationMethod != EComponentCreationMethod::Instance
+			|| C->GetAttachParent() != Root || !C->IsVisible() || C->ComponentTags.Num() > 0 || Keep.Contains(C)
+			|| !C->GetStaticMesh() || C->GetNumMaterials() != 1)
+		{
+			continue;
+		}
+		UMaterialInterface* Mat = C->GetMaterial(0);
+		if (!IsSharedColorMaterial(Mat))
+		{
+			continue;
+		}
+		const bool bCol = C->GetCollisionEnabled() != ECollisionEnabled::NoCollision;
+		const bool bShadow = C->CastShadow;
+		const FString Key = FString::Printf(TEXT("%p|%p|%d|%d"), (void*)C->GetStaticMesh(), (void*)Mat, bCol ? 1 : 0, bShadow ? 1 : 0);
+		FStGroup& G = Groups.FindOrAdd(Key);
+		G.Mesh = C->GetStaticMesh();
+		G.Material = Mat;
+		G.bCollision = bCol;
+		G.bShadow = bShadow;
+		const FTransform T = C->GetRelativeTransform();
+		G.MaxSize = FMath::Max(G.MaxSize, (float)T.GetScale3D().GetMax() * 100.f);
+		G.Transforms.Add(T);
+		ToDestroy.Add(C);
+	}
+
+	int32 Merged = 0;
+	for (TPair<FString, FStGroup>& Pair : Groups)
+	{
+		FStGroup& G = Pair.Value;
+		if (G.Transforms.Num() < 2)
+		{
+			// Rien à gagner pour une pièce seule : on la laisse telle quelle.
+			ToDestroy.RemoveAll([&G](const UStaticMeshComponent* C) { return C->GetStaticMesh() == G.Mesh && C->GetMaterial(0) == G.Material
+				&& (C->GetCollisionEnabled() != ECollisionEnabled::NoCollision) == G.bCollision && C->CastShadow == G.bShadow; });
+			continue;
+		}
+		UInstancedStaticMeshComponent* ISM = NewObject<UInstancedStaticMeshComponent>(Owner);
+		ISM->SetMobility(EComponentMobility::Movable);
+		ISM->SetStaticMesh(G.Mesh);
+		ISM->SetMaterial(0, G.Material);
+		if (G.bCollision)
+		{
+			ISM->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+			ISM->SetGenerateOverlapEvents(false);
+		}
+		else
+		{
+			DisableCollision(ISM);
+		}
+		// Petits détails : pas d'ombre et disparition au loin (invisible à cette distance).
+		const bool bSmall = G.MaxSize < 45.f;
+		ISM->SetCastShadow(G.bShadow && !bSmall);
+		if (G.MaxSize < 120.f)
+		{
+			ISM->SetCullDistances(0, bSmall ? 7000 : 14000);
+		}
+		ISM->SetupAttachment(Root);
+		ISM->RegisterComponent();
+		Owner->AddInstanceComponent(ISM);
+		ISM->AddInstances(G.Transforms, false, false);
+		Merged += G.Transforms.Num();
+	}
+	for (UStaticMeshComponent* C : ToDestroy)
+	{
+		C->DestroyComponent();
+	}
+	return Merged;
 }
 
 void LivreurStatics::ConfigureShape(UStaticMeshComponent* Comp, EShape Shape, const FVector& Center, const FVector& SizeCm, const FRotator& Rotation)
@@ -287,6 +440,7 @@ UStaticMeshComponent* LivreurStatics::AddShape(AActor* Owner, USceneComponent* P
 	if (bCollision)
 	{
 		Comp->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		Comp->SetGenerateOverlapEvents(false); // aucun déclencheur de chevauchement dans le jeu
 	}
 	else
 	{
@@ -344,7 +498,12 @@ void LivreurStatics::SetText3D(UTextRenderComponent* Text, const FString& Str)
 {
 	if (Text)
 	{
-		Text->SetText(FText::FromString(Sanitize3D(Str)));
+		// Optimisation : reconstruire un texte 3D coûte cher, on ne le fait que s'il change.
+		const FString Clean = Sanitize3D(Str);
+		if (!Text->Text.ToString().Equals(Clean, ESearchCase::CaseSensitive))
+		{
+			Text->SetText(FText::FromString(Clean));
+		}
 	}
 }
 

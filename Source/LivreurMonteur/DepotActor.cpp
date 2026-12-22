@@ -77,7 +77,7 @@ void ADepotActor::Build()
 				if (Rand.FRand() < 0.8f)
 				{
 					const FVector Size(Rand.FRandRange(80.f, 140.f), Rand.FRandRange(60.f, 100.f), Rand.FRandRange(40.f, 80.f));
-					AddShape(this, SceneRoot, EShape::Cube, FVector(X - 150.f + B * 150.f, Y, Z + 3.f + Size.Z * 0.5f), Size, CartonC * Rand.FRandRange(0.85f, 1.1f));
+					AddShape(this, SceneRoot, EShape::Cube, FVector(X - 150.f + B * 150.f, Y, Z + 3.f + Size.Z * 0.5f), Size, CartonC * (0.85f + 0.08f * Rand.RandRange(0, 3))); // 4 teintes : regroupables
 				}
 			}
 		}
@@ -104,6 +104,10 @@ void ADepotActor::Build()
 		AddInstanceComponent(Light);
 		AddShape(this, SceneRoot, EShape::Cube, FVector(i * 1000.f, 0, H - 20.f), FVector(200, 30, 8), FLinearColor(1.f, 1.f, 0.95f), false);
 	}
+
+	// Optimisation : murs, rayonnages et cartons décoratifs regroupés par forme et couleur
+	// (les pièces des améliorations, ajoutées ensuite, restent séparées).
+	MergeStaticShapes(this);
 }
 
 // ---------------------------------------------------------------------------
@@ -128,6 +132,12 @@ void ADepotActor::Tick(float DeltaSeconds)
 		{
 			ApplyLook(Tier);
 		}
+	}
+
+	// Animations seulement quand le dépôt est à l'écran
+	if (!WasRecentlyRendered(0.5f))
+	{
+		return;
 	}
 
 	// Tapis roulant : les cartons défilent vers le quai
