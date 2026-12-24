@@ -247,6 +247,24 @@ Aperçu en direct ; le profil est sauvegardé localement et répliqué aux autre
 
 ---
 
+### Poids du jeu empaqueté
+Le jeu n'a aucun asset : tout est généré par le code. Le poids vient donc du moteur, et les réglages
+de `Config/` le réduisent au minimum :
+- compression Oodle Kraken au niveau « distribution », shaders partagés entre matériaux ;
+- un seul jeu de shaders (DirectX 12, Shader Model 6) au lieu de trois (DX12 + DX11 + Vulkan) ;
+- pas de shaders d'éclairage précalculé, de Nanite ni de lancer de rayons matériel (le jeu ne s'en sert pas) ;
+- rien d'inutile dans le dossier : contenu de l'éditeur, vidéos, symboles de débogage (.pdb), outil de
+  rapport de plantage, installeur des prérequis ;
+- données de langue limitées aux langues européennes.
+
+Conséquences :
+- la carte graphique doit gérer DirectX 12 (GeForce GTX 900 / Radeon RX 400 / Intel UHD 600 ou plus récentes).
+  Pour une très vieille carte, rajoutez `+D3D11TargetedShaderFormats=PCD3D_SM5` dans `DefaultEngine.ini`
+  (le jeu grossit alors un peu) ;
+- s'il manque une DLL `MSVCP140` / `VCRUNTIME140` au lancement, installez le
+  « Redistribuable Visual C++ 2015-2022 x64 » de Microsoft ;
+- le premier empaquetage après ce changement recompile tous les shaders (c'est plus long, une seule fois).
+
 ## 5. Multijoueur (hébergé par les joueurs)
 
 - **Héberger** : menu principal → *Héberger une partie* → nom de la partie, nombre de joueurs (2–4) → *Lancer*.
