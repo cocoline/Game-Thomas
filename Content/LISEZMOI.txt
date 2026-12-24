@@ -1,0 +1,2 @@
+Dossier de contenu du projet (vide : tout le jeu est généré par le code).
+Le script Scripts/CreerBlueprints.py y crée le sous-dossier Blueprints.
