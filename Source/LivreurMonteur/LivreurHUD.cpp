@@ -1,4 +1,6 @@
 ﻿#include "LivreurHUD.h"
+#include "Runtime/Launch/Resources/Version.h"
+#include <type_traits>
 #include "LivreurCharacter.h"
 #include "LivreurGameState.h"
 #include "LivreurPlayerState.h"
@@ -90,7 +92,24 @@ namespace
 		F->FontCacheType = EFontCacheType::Runtime;
 		if (const FCompositeFont* Composite = Base->GetCompositeFont())
 		{
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 7)
+			// UE 5.7+ : l'accès direct à CompositeFont est déprécié ; on passe par l'accesseur
+			// (qu'il renvoie une référence ou un pointeur).
+			auto HudAssignFont = [](auto&& Dest, const FCompositeFont& Src)
+			{
+				if constexpr (std::is_pointer_v<std::decay_t<decltype(Dest)>>)
+				{
+					if (Dest) { *Dest = Src; }
+				}
+				else
+				{
+					Dest = Src;
+				}
+			};
+			HudAssignFont(F->GetMutableInternalCompositeFont(), *Composite);
+#else
 			F->CompositeFont = *Composite;
+#endif
 		}
 		F->LegacyFontSize = Pt;
 		F->LegacyFontName = bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular"));
